@@ -28,7 +28,7 @@ package "interface_adapter.edit_task (proposed)" {
   class EditTaskController #FFF0CD {
     -inputBoundary: EditTaskInputBoundary
     +EditTaskController(inputBoundary: EditTaskInputBoundary)
-    +execute(uniqueTaskId: int, uniqueUserId: int,\n    title: String, description: String,\n    deadline: LocalDate, estimatedHoursToCompleteTask: double,\n    completionProgress: int, difficultyLevel: byte): void
+    +save(uniqueTaskId: int, uniqueUserId: int,\n    title: String, description: String,\n    deadline: LocalDate, estimatedHoursToCompleteTask: double,\n    completionProgress: int, difficultyLevel: DifficultyLevel): void
   }
   class EditTaskPresenter #FFF0CD {
     -viewModel: EditTaskViewModel
@@ -79,8 +79,8 @@ class EditTaskInputData {
   -deadline: LocalDate {readOnly}
   -estimatedHoursToCompleteTask: double {readOnly}
   -completionProgress: int {readOnly}
-  -difficultyLevel: byte {readOnly}
-  +EditTaskInputData(uniqueTaskId: int, uniqueUserId: int,\n    title: String, description: String,\n    deadline: LocalDate, estimatedHoursToCompleteTask: double,\n    completionProgress: int, difficultyLevel: byte)
+  -difficultyLevel: DifficultyLevel {readOnly}
+  +EditTaskInputData(uniqueTaskId: int, uniqueUserId: int,\n    title: String, description: String,\n    deadline: LocalDate, estimatedHoursToCompleteTask: double,\n    completionProgress: int, difficultyLevel: DifficultyLevel)
   +getUniqueTaskId(): int
   +getUniqueUserId(): int
   +getTitle(): String
@@ -88,7 +88,7 @@ class EditTaskInputData {
   +getDeadline(): LocalDate
   +getEstimatedHoursToCompleteTask(): double
   +getCompletionProgress(): int
-  +getDifficultyLevel(): byte
+  +getDifficultyLevel(): DifficultyLevel
 }
 class EditTaskOutputData {
   -uniqueTaskId: int {readOnly}
@@ -98,8 +98,8 @@ class EditTaskOutputData {
   -deadline: LocalDate {readOnly}
   -estimatedHoursToCompleteTask: double {readOnly}
   -completionProgress: int {readOnly}
-  -difficultyLevel: byte {readOnly}
-  +EditTaskOutputData(uniqueTaskId: int, uniqueUserId: int,\n    title: String, description: String,\n    deadline: LocalDate, estimatedHoursToCompleteTask: double,\n    completionProgress: int, difficultyLevel: byte)
+  -difficultyLevel: DifficultyLevel {readOnly}
+  +EditTaskOutputData(uniqueTaskId: int, uniqueUserId: int,\n    title: String, description: String,\n    deadline: LocalDate, estimatedHoursToCompleteTask: double,\n    completionProgress: int, difficultyLevel: DifficultyLevel)
   +getUniqueTaskId(): int
   +getUniqueUserId(): int
   +getTitle(): String
@@ -107,14 +107,14 @@ class EditTaskOutputData {
   +getDeadline(): LocalDate
   +getEstimatedHoursToCompleteTask(): double
   +getCompletionProgress(): int
-  +getDifficultyLevel(): byte
+  +getDifficultyLevel(): DifficultyLevel
 }
 }
 package "entity" {
 abstract class Task {
   -uniqueTaskId: int {readOnly}
   -uniqueUserId: int {readOnly}
-  #Task(uniqueTaskId: int, uniqueUserId: int)
+  ~Task(uniqueTaskId: int, uniqueUserId: int)
   +getUniqueTaskId(): int
   +getUniqueUserId(): int
 }
@@ -124,22 +124,23 @@ class StudentTask {
   -deadline: LocalDate
   -estimatedHoursToCompleteTask: double
   -completionProgress: byte
-  -difficultyLevel: byte
-  +StudentTask(uniqueTaskId: int, uniqueUserId: int,\n    title: String, description: String,\n    deadline: LocalDate, estimatedHoursToCompleteTask: double,\n    completionProgress: byte, difficultyLevel: byte)
+  -difficultyLevel: DifficultyLevel
+  ~StudentTask(uniqueTaskId: int, uniqueUserId: int,\n    title: String, description: String,\n    deadline: LocalDate, estimatedHoursToCompleteTask: double,\n    completionProgress: byte, difficultyLevel: DifficultyLevel)
   +getTitle(): String
   +getDescription(): String
   +getDeadline(): LocalDate
   +getEstimatedHoursToCompleteTask(): double
   +getCompletionProgress(): byte
-  +getDifficultyLevel(): byte
+  +getDifficultyLevel(): DifficultyLevel
   +setTitle(newTitle: String): void
   +setDescription(newDescription: String): void
   +setDeadline(newDeadline: LocalDate): void
   +setEstimatedHoursToCompleteTask(newEstimatedHoursToCompleteTask: double): void
   +setCompletionProgress(newCompletionProgress: byte): void
-  +setDifficultyLevel(newDifficultyLevel: byte): void
+  +setDifficultyLevel(newDifficultyLevel: DifficultyLevel): void
   +fieldsValidation(): boolean
-  {static} +inputValidation(userId: int, deadline: LocalDate,\n    estimatedHours: double, progress: int): boolean
+  {static} +inputValidation(title: String, deadline: LocalDate,\n    estimatedHours: double, progress: byte): boolean
+  +withUpdatedFields(title: String, description: String,\n    deadline: LocalDate, estimatedHours: double,\n    progress: byte, difficulty: DifficultyLevel): StudentTask
 }
 package "data_access" {
 class InMemoryTaskDataAccess {
@@ -163,7 +164,7 @@ EditTaskInputBoundary ..> EditTaskInputData
 EditTaskInteractor --> EditTaskUserDataAccessInterface
 EditTaskInteractor --> EditTaskOutputBoundary
 EditTaskInteractor ..> EditTaskOutputData : creates
-EditTaskInteractor ..> StudentTask : creates updated task
+EditTaskInteractor ..> StudentTask : creates replacement with original IDs
 EditTaskOutputBoundary ..> EditTaskOutputData
 EditTaskPresenter ..|> EditTaskOutputBoundary
 InMemoryTaskDataAccess ..|> EditTaskUserDataAccessInterface

@@ -29,7 +29,7 @@ import use_case.create_task.CreateTaskOutputData;
 public class CreateTaskView extends JPanel {
     private final JTextField titleField = new JTextField(24);
     private final JTextArea descriptionArea = new JTextArea(3, 24);
-    private final DeadlinePicker deadlinePicker = new DeadlinePicker();
+    private final DeadlinePicker deadlinePicker = new DeadlinePicker(LocalDate.now());
     private final JTextField estimatedHoursField = new JTextField(10);
     private final JComboBox<DifficultyLevel> difficultyCombo = new JComboBox<>(DifficultyLevel.values());
     private final JButton createButton = new JButton("Create Task");
@@ -126,16 +126,12 @@ public class CreateTaskView extends JPanel {
                                                       CreateTaskViewModel viewModel) {
         Window owner = parent == null ? null : SwingUtilities.getWindowAncestor(parent);
         JDialog dialog = new JDialog(owner, "Create Task", Dialog.ModalityType.APPLICATION_MODAL);
-        final CreateTaskOutputData[] result = new CreateTaskOutputData[1];
-        CreateTaskView view = new CreateTaskView(currentUserId, controller, viewModel, () -> {
-            result[0] = view.createdResult;
-            dialog.dispose();
-        });
+        CreateTaskView view = new CreateTaskView(currentUserId, controller, viewModel, dialog::dispose);
         dialog.setContentPane(view);
         dialog.pack();
         dialog.setLocationRelativeTo(parent);
         dialog.setVisible(true);
-        return Optional.ofNullable(result[0]);
+        return Optional.ofNullable(view.createdResult);
     }
 
     private void addField(JPanel form, GridBagConstraints gbc, int row, String label, Component input) {
@@ -161,7 +157,6 @@ public class CreateTaskView extends JPanel {
     }
 
     private LocalDate getSelectedDeadline() {
-        // Adjust if DeadlinePicker exposes a custom getter such as getSelectedDate() or getDeadline()
-        return LocalDate.now();
+        return deadlinePicker.getDate();
     }
 }

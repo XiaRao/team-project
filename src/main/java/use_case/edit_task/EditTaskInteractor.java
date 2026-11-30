@@ -1,5 +1,6 @@
 package use_case.edit_task;
 
+import entity.DifficultyLevel;
 import entity.StudentTask;
 import java.util.Optional;
 
@@ -34,7 +35,19 @@ public class EditTaskInteractor implements EditTaskInputBoundary {
 
         StudentTask originalTask = task.get();
 
-        if (editTaskInputData.getDeadline() == null){
+        String title = editTaskInputData.getTitle();
+        if (title == null || title.isEmpty()) {
+            editTaskPresenter.prepareFailView("Task title cannot be empty.");
+            return;
+        }
+
+        String description = editTaskInputData.getDescription();
+        if (description == null) {
+            editTaskPresenter.prepareFailView("Task description cannot be null.");
+            return;
+        }
+
+        if (editTaskInputData.getDeadline() == null) {
             editTaskPresenter.prepareFailView("Deadline is required.");
             return;
         }
@@ -50,25 +63,25 @@ public class EditTaskInteractor implements EditTaskInputBoundary {
             editTaskPresenter.prepareFailView("Completion progress must be an integer between 0 and 100.");
             return;
         }
-        byte difficulty = editTaskInputData.getDifficultyLevel();
-        if (difficulty < 1 || difficulty > 3) {
+        DifficultyLevel difficulty = editTaskInputData.getDifficultyLevel();
+        if (difficulty == null) {
             editTaskPresenter.prepareFailView("Difficulty level is not valid.");
             return;
         }
 
-        StudentTask updatedTask = new StudentTask(
-                originalTask.getUniqueTaskId(),
-                originalTask.getUniqueUserId(),
-                editTaskInputData.getTitle(),
-                editTaskInputData.getDescription(),
-                editTaskInputData.getDeadline(),
-                editTaskInputData.getEstimatedHoursToCompleteTask(),
-                (byte) editTaskInputData.getCompletionProgress(),
-                editTaskInputData.getDifficultyLevel()
-        );
+        // Build a replacement only after validating the entire form.
+        // The two IDs are retained, and a failed save leaves the original untouched.
+        StudentTask updatedTask;
+        try {
+            updatedTask = originalTask.withUpdatedFields(title, description,
+                    editTaskInputData.getDeadline(), estimatedHours, (byte) progress, difficulty);
+        } catch (IllegalArgumentException | IllegalStateException exception) {
+            editTaskPresenter.prepareFailView(exception.getMessage());
+            return;
+        }
         boolean saved = editTaskDataAccessObject.update(updatedTask);
 
-        if (! saved) {
+        if (!saved) {
             editTaskPresenter.prepareFailView("Task could not be updated.");
             return;
         }

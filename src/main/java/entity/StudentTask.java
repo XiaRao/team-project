@@ -5,8 +5,9 @@ import java.time.LocalDate;
 /**
  * Represents a student's task.
  *
- * <p>Instances are created through {@link StudentTaskFactory}. The task ID and
+ * <p>New tasks are created through {@link StudentTaskFactory}. The task ID and
  * owner ID are inherited from {@link Task} and cannot be changed after creation.
+ * An edit can produce a replacement snapshot without allocating another task ID.
  *
  * <p>{@link #fieldsValidation()} defensively checks the current object state
  * against this class's invariants, including checks for invalid or corrupted
@@ -92,6 +93,32 @@ public class StudentTask extends Task {
         if (!fieldsValidation()) {
             throw new IllegalArgumentException("The StudentTask has invalid fields.");
         }
+    }
+
+    /**
+     * Returns a validated replacement for this task with the same task and owner IDs.
+     * The original task is left unchanged, and no factory ID is allocated.
+     * This allows the caller to save all edited fields together without modifying
+     * the existing task if validation or persistence fails.
+     *
+     * @param title the edited nonnull, nonempty title
+     * @param description the edited nonnull description (may be empty)
+     * @param deadline the edited nonnull deadline
+     * @param estimatedHours the edited finite, positive workload in hours
+     * @param progress the edited completion percentage (0 through 100)
+     * @param difficulty the edited nonnull difficulty
+     * @return a validated replacement containing the original identifiers
+     * @throws IllegalStateException if the existing task has invalid fields
+     * @throws IllegalArgumentException if the edited values are invalid
+     */
+    public StudentTask withUpdatedFields(String title, String description,
+                                         LocalDate deadline, double estimatedHours,
+                                         byte progress, DifficultyLevel difficulty) {
+        if (!fieldsValidation()) {
+            throw new IllegalStateException("The task has invalid fields.");
+        }
+        return new StudentTask(getUniqueTaskId(), getUniqueUserId(), title, description,
+                deadline, estimatedHours, progress, difficulty);
     }
 
     /**

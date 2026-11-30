@@ -1,5 +1,6 @@
 package view;
 
+import entity.DifficultyLevel;
 import interface_adapter.edit_task.EditTaskController;
 import interface_adapter.edit_task.EditTaskViewModel;
 import use_case.edit_task.EditTaskOutputData;
@@ -19,7 +20,7 @@ public class EditTaskView extends JPanel {
     private final JTextArea description = new JTextArea(4, 28);
     private final JTextField hours = new JTextField();
     private final JTextField progress = new JTextField();
-    private final JComboBox<String> difficulty = new JComboBox<>(new String[]{"Easy", "Average", "Difficult"});
+    private final JComboBox<DifficultyLevel> difficulty = new JComboBox<>(DifficultyLevel.values());
     private final DeadlinePicker deadline;
     private final JButton save = new JButton("Save");
     private final JButton cancel = new JButton("Cancel");
@@ -38,8 +39,7 @@ public class EditTaskView extends JPanel {
         hours.setText(Double.toString(task.getEstimatedHoursToCompleteTask()));
         progress.setText(Integer.toString(task.getCompletionProgress()));
 
-        int level = task.getDifficultyLevel();
-        difficulty.setSelectedIndex(level >= 1 && level <= 3 ? level - 1 : -1);
+        difficulty.setSelectedItem(task.getDifficultyLevel());
         deadline = new DeadlinePicker(task.getDeadline());
 
         // addes the rows of all fields into the panel.
@@ -68,7 +68,7 @@ public class EditTaskView extends JPanel {
     public static void main(String[] args) {
         SwingUtilities.invokeLater(() -> {
             EditTaskOutputData sample = new EditTaskOutputData(1, 1, "Finish CSC207 MVP",
-                    "Review the edit flow", LocalDate.now().plusDays(7), 10.0, 20, (byte) 2);
+                    "Review the edit flow", LocalDate.now().plusDays(7), 10.0, 20, DifficultyLevel.AVERAGE);
             EditTaskView panel = new EditTaskView(sample, new EditTaskViewModel());
             JDialog preview = new JDialog((Window) null, "Edit Task — Layout Preview");
             preview.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
@@ -161,7 +161,7 @@ public class EditTaskView extends JPanel {
             return;
         }
         controller.save(taskId, userId, title.getText(), description.getText(), deadline.getDate(),
-                estimatedHours, completion, (byte) (difficulty.getSelectedIndex() + 1));
+                estimatedHours, completion, (DifficultyLevel) difficulty.getSelectedItem());
     }
 
     private void showError(String message) {

@@ -1,5 +1,6 @@
 package use_case.edit_task;
 
+import entity.DifficultyLevel;
 import java.time.LocalDate;
 
 public class EditTaskOutputData {
@@ -10,9 +11,9 @@ public class EditTaskOutputData {
     private final LocalDate deadline;
     private final double estimatedHoursToCompleteTask;
     private final int completionProgress;
-    private final byte difficultyLevel;
+    private final DifficultyLevel difficultyLevel;
 
-    public EditTaskOutputData (int uniqueTaskId, int uniqueUserId, String title, String description, LocalDate deadline, double estimatedHoursToCompleteTask, int completionProgress, byte difficultyLevel){
+    public EditTaskOutputData (int uniqueTaskId, int uniqueUserId, String title, String description, LocalDate deadline, double estimatedHoursToCompleteTask, int completionProgress, DifficultyLevel difficultyLevel){
         this.uniqueTaskId = uniqueTaskId;
         this.uniqueUserId = uniqueUserId;
         this.title = title;
@@ -45,7 +46,7 @@ public class EditTaskOutputData {
     public int getCompletionProgress(){
         return this.completionProgress;
     }
-    public byte getDifficultyLevel(){
+    public DifficultyLevel getDifficultyLevel(){
         return this.difficultyLevel;
     }
 }

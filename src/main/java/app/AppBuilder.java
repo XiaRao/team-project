@@ -1,7 +1,9 @@
 package app;
 
 import data_access.InMemoryTaskDataAccess;
+import entity.DifficultyLevel;
 import entity.StudentTask;
+import entity.StudentTaskFactory;
 import interface_adapter.ViewManagerModel;
 import interface_adapter.edit_task.EditTaskController;
 import interface_adapter.edit_task.EditTaskPresenter;
@@ -41,11 +43,12 @@ public class AppBuilder {
         // This branch has no login or persistent task list yet.
         int sampleUserId = 1;
         LocalDate today = LocalDate.now();
+        StudentTaskFactory sampleTaskFactory = new StudentTaskFactory(1, sampleUserId);
         List<StudentTask> samples = List.of(
-                new StudentTask(1, sampleUserId, "Finish CSC207 MVP", "Review the edit flow",
-                        today.plusDays(7), 10, (byte) 20, (byte) 2),
-                new StudentTask(2, sampleUserId, "Write unit tests", "", today.plusDays(3),
-                        3, (byte) 0, (byte) 1));
+                sampleTaskFactory.createStudentTask("Finish CSC207 MVP", "Review the edit flow",
+                        today.plusDays(7), 10, (byte) 20, DifficultyLevel.AVERAGE),
+                sampleTaskFactory.createStudentTask("Write unit tests", "", today.plusDays(3),
+                        3, (byte) 0, DifficultyLevel.EASY));
 
         // TODO: The DAO should be replaced with the real DAO after it is implemented.
         InMemoryTaskDataAccess dao = new InMemoryTaskDataAccess(samples);

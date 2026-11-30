@@ -33,11 +33,11 @@ alt Save
   alt Task not found
     Edit -> Presenter : prepareFailView("Task not found.")
   else Task found
-    Edit -> Edit : Check deadline, hours, progress and difficulty
+    Edit -> Edit : Check title, description, deadline, hours, progress and difficulty
     alt Invalid field
       Edit -> Presenter : prepareFailView(field-specific message)
     else Valid fields
-      Edit -> Edit : Construct updated StudentTask with original IDs,\nall six values and validated progress cast to byte
+      Edit -> Edit : Call originalTask.withUpdatedFields(...) to create\na validated replacement with original IDs
       Edit -> DAO : update(updatedTask)
       DAO --> Edit : saved
       alt saved == true

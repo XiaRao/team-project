@@ -1,5 +1,6 @@
 package interface_adapter.edit_task;
 
+import entity.DifficultyLevel;
 import java.time.LocalDate;
 import use_case.edit_task.EditTaskInputBoundary;
 import use_case.edit_task.EditTaskInputData;
@@ -25,11 +26,11 @@ public class EditTaskController {
      *                           The controller and input data preserve the original integer
      *                           so the interactor can validate that it is between 0 and 100,
      *                           inclusive, before casting it to {@code byte} for the entity.
-     * @param difficultyLevel the selected difficulty (1 = Easy, 2 = Average, 3 = Difficult)
+     * @param difficultyLevel the selected difficulty (EASY, AVERAGE, or DIFFICULT)
      */
     public void save(int uniqueTaskId, int uniqueUserId, String title, String description,
                      LocalDate deadline, double estimatedHours,
-                     int completionProgress, byte difficultyLevel) {
+                     int completionProgress, DifficultyLevel difficultyLevel) {
         // create the input data.
         EditTaskInputData input = new EditTaskInputData(
                 uniqueTaskId, uniqueUserId, title, description, deadline,
