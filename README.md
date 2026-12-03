@@ -934,7 +934,16 @@ graph TD
   monitoring --> base
 ```
 
+---
+
+## Implementation Decisions
+- Use a local SQLite database through JDBC behind small repository interfaces in the Use Case layer. Save related changes transactionally and publish in-memory changes only after a successful SQL database transaction commit.
+- Use one Gemini API adapter behind a dedicated Use Case interface. Configure credentials and the model through environment variables, inject the Markdown prompt template, and handle AI failures with the required error message.
+
+---
+
 ## Future Bugfixes
 ### Defer the following reference-date issue as a low-priority bug, following the business user's decision.
 - **Workload sorting uses an independently captured date.**
 - `SortingBySuggestedHoursToWorkPerDayStrategy.java:21` calls `LocalDate.now()` internally, whereas overdue classification and workload calculation accept a supplied date. When the required workload mode is integrated, an execution crossing midnight could classify a task as upcoming and then have the comparator reject it as overdue. Allow the comparator to receive the same reference date used throughout that monitoring execution.
+
