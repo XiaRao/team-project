@@ -15,15 +15,15 @@ class SuggestedHoursToWorkPerDayTest {
 
     @ParameterizedTest
     @CsvSource({
-            "10.0, 0, 3, 5.00000",
-            "12.5, 20, 5, 2.50000",
-            "8.0, 75, 3, 1.00000",
-            "6.0, 99, 4, 0.02000",
-            "1.0, 0, 4, 0.33333",
-            "1.234565, 0, 2, 1.23457",
-            "1.234564, 0, 2, 1.23456",
-            "0.000005, 0, 2, 0.00001",
-            "0.000004, 0, 2, 0.00000"
+            "10.0, 0, 3, 5.0",
+            "12.5, 20, 5, 2.5",
+            "8.0, 75, 3, 1.0",
+            "6.0, 99, 4, 0.0",
+            "1.0, 0, 4, 0.3",
+            "1.25, 0, 2, 1.3",
+            "1.24, 0, 2, 1.2",
+            "0.05, 0, 2, 0.1",
+            "0.04, 0, 2, 0.0"
     })
     void calculatesRemainingWorkExcludingBothEndpointDaysAndRoundsDisplayHalfUp(
             double hours, int progress, int daysUntilDeadline, String expected) {
@@ -32,11 +32,11 @@ class SuggestedHoursToWorkPerDayTest {
 
         assertEquals(new BigDecimal(expected), display);
         assertEquals(expected, display.toPlainString());
-        assertEquals(5, display.scale());
+        assertEquals(1, display.scale());
     }
 
     @Test
-    void doubleApiRetainsPrecisionBeyondFiveDisplayPlaces() {
+    void doubleApiRetainsPrecisionBeyondOneDisplayPlace() {
         StudentTask task = task(1, 0, TODAY.plusDays(4));
         assertEquals(1.0 / 3.0,
                 SuggestedHoursToWorkPerDay.getSuggestedHoursToWorkPerDay(task, TODAY), 1.0e-15);
@@ -63,10 +63,10 @@ class SuggestedHoursToWorkPerDayTest {
 
     @ParameterizedTest
     @CsvSource({
-            "2024-02-28, 2024-03-01, 10.00000",
-            "2024-02-28, 2024-03-02, 5.00000",
-            "2026-12-31, 2027-01-02, 10.00000",
-            "2026-04-30, 2026-05-03, 5.00000"
+            "2024-02-28, 2024-03-01, 10.0",
+            "2024-02-28, 2024-03-02, 5.0",
+            "2026-12-31, 2027-01-02, 10.0",
+            "2026-04-30, 2026-05-03, 5.0"
     })
     void usesCalendarDaysAcrossLeapDaysMonthsAndYears(String reference, String deadline, String expected) {
         StudentTask task = task(10, 0, LocalDate.parse(deadline));
