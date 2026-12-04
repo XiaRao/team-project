@@ -24,6 +24,37 @@
    generated automatically when Monitoring is updated.
 
 ### Additional setup/troubleshooting
+#### Build and Run After Pulling Updates
+
+git pull --ff-only updates repository files; it does not compile Java or copy
+updated resources into the build output. Follow these steps to run the new version:
+
+1. Stop any running planner instance. From a terminal at the repository root, run:
+
+   ```sh
+   git pull --ff-only
+   ```
+
+2. After a successful pull, return to IntelliJ and let it finish synchronizing
+   the changed files. If pom.xml changed, reload the project from the Maven tool
+   window and wait for dependency resolution to complete.
+3. Select the Main Application configuration described above. Keep its working
+   directory at the repository root and its existing environment variables set.
+   In Run → Edit Configurations, ensure the Build before-launch task is enabled.
+   If it is missing, use Modify options → Add before launch task → Build.
+4. Run Main. IntelliJ builds changed code and copies updated resources before
+   launching the application. If the build fails, fix the reported problem and
+   run again after the build succeeds.
+5. If you choose to run without a Build before-launch task, first select
+   Build → Build Project and wait for it to succeed, then run Main.
+
+A normal incremental build is sufficient; a full Rebuild Project is usually
+unnecessary. Restarting the application loads the new monitoring-prompt.md from
+the build output; an already-running instance keeps its previously loaded prompt.
+
+The IntelliJ run configuration is local: .idea/ is ignored by Git. Each developer
+must configure Build before launch on their own machine as described above.
+
 #### Java and Maven
 
 1. Install JDK 11. In IntelliJ, open File → Project Structure → Project and
