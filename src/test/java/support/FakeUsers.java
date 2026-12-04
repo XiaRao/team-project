@@ -18,6 +18,7 @@ public final class FakeUsers implements LoginDataAccessInterface, SignUpUserData
     public int reads, writes, savedCounter, deletedOwner, deletedId;
     public StudentTask writtenTask;
     public StudentTaskUser writtenUser;
+    public final List<Integer> loadedUserIds = new ArrayList<>();
     public Runnable beforeWrite = () -> { };
     private void reading() { reads++; if (failRead) throw new StorageFailure(StorageFailure.Operation.READ, new Exception("read")); }
     private void writing() {
@@ -31,6 +32,7 @@ public final class FakeUsers implements LoginDataAccessInterface, SignUpUserData
     }
     @Override public boolean existsByUsername(String username) { return findByUsername(username) != null; }
     @Override public StudentTaskUser loadUser(int userId) {
+        loadedUserIds.add(userId);
         reading();
         if (failLoad || !accounts.containsKey(userId)) throw new StorageFailure(StorageFailure.Operation.READ, new Exception("restore"));
         return accounts.get(userId);
