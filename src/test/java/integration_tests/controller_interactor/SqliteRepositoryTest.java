@@ -1,4 +1,4 @@
-package frameworks_drivers;
+package integration_tests.controller_interactor;
 import app.AppBuilder;
 import entity.*;
 import frameworks_drivers.persistence.*;

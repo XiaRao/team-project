@@ -1,4 +1,5 @@
-package interface_adapter;
+package integration_tests.controller_interactor;
+import interface_adapter.*;
 import entity.*;
 import frameworks_drivers.swing.SwingUiDispatcher;
 import interface_adapter.base.*;
