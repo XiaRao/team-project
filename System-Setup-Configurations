@@ -1,0 +1,21 @@
+IntelliJ Run Configuration — Gemini AI Study Advice
+
+1. Open Run → Edit Configurations.
+2. Select the Application configuration for app.Main. If none exists, create
+   an Application configuration named Main, set Main class to app.Main,
+   and select this project's module for the classpath.
+3. Open the Environment variables editor. If the field is hidden, enable it
+   through Modify options → Environment variables.
+4. Add these two environment variables using your existing values:
+
+   GEMINI_API_KEY = <your Gemini API key>
+   GEMINI_MODEL   = <your chosen Gemini model ID>
+
+   Replace the placeholders with the actual values. Enter the bare model ID
+   without a models/ prefix, quotation marks, or surrounding whitespace.
+5. Click Apply, then OK. Stop any running planner instance and run Main again
+   so the new process receives the variables.
+6. Open Monitoring and request AI study advice.
+
+Use Environment variables, not VM options or Program arguments. The application
+reads both variables at startup and does not automatically load a .env file.
