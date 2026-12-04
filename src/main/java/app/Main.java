@@ -17,7 +17,7 @@ public final class Main {
         try {
             String configured = System.getenv("PLANNER_DATABASE");
             Path path = configured == null || configured.isEmpty()
-                    ? Paths.get(System.getProperty("user.home"), ".student-task-planner", "planner.db") : Paths.get(configured);
+                    ? Paths.get(".student-task-planner", "planner.db") : Paths.get(configured);
             Path parent = path.toAbsolutePath().getParent();
             try { if (parent != null) Files.createDirectories(parent); }
             catch (IOException failure) { throw new StorageFailure(StorageFailure.Operation.WRITE, failure); }

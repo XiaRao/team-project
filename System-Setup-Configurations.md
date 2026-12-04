@@ -43,8 +43,10 @@ reads both variables at startup and does not automatically load a .env file.
 
 SQLite runs locally through the Maven-provided JDBC driver. On first launch,
 the application creates its database directory, database, and schema automatically.
-The default file is .student-task-planner/planner.db under the Java user's home
-directory (normally ~/.student-task-planner/planner.db on macOS/Linux).
+The default file is .student-task-planner/planner.db relative to the working
+directory. With IntelliJ's working directory set to the repository root, this
+places the database inside the repository. When launching from a terminal,
+run the application from the repository root as well.
 The account running Java needs write access to that directory and database.
 
 To choose another location, add this optional variable in the same IntelliJ
