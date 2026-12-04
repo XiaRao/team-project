@@ -1,6 +1,5 @@
 package interface_adapter;
 import entity.*;
-import frameworks_drivers.swing.SwingUiDispatcher;
 import interface_adapter.base.*;
 import interface_adapter.login.*;
 import interface_adapter.sign_up.*;
@@ -20,8 +19,6 @@ import use_case.holiday.HolidayStatus;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.*;
-import java.util.concurrent.atomic.AtomicBoolean;
-import javax.swing.SwingUtilities;
 import static org.junit.jupiter.api.Assertions.*;
 class PresentationTest {
     LoginViewModel login; SignUpViewModel signup; BaseViewModel base; CreateTaskViewModel create;
@@ -110,12 +107,6 @@ class PresentationTest {
         assertEquals("",create.getState().draft.title); assertTrue(edit.getState().tasks.isEmpty()); assertNull(edit.getState().selectedTaskId);
         assertTrue(monitoring.getState().rows.isEmpty()); assertEquals("",monitoring.getState().comment);
         assertEquals(ViewModelManager.Screen.WELCOME,navigation.getActiveView()); assertEquals("You are now logged off.",welcome.getState().message);
-    }
-    @Test void presenterPublicationFromWorkerRunsObserversOnTheEdt() {
-        AtomicBoolean observed=new AtomicBoolean();
-        create.addListener(() -> {assertTrue(SwingUtilities.isEventDispatchThread()); observed.set(true);});
-        new CreateTaskPresenter(create,navigation,new SwingUiDispatcher()).prepareFailView(new ErrorOutputData("Invalid"));
-        assertTrue(observed.get());
     }
     @Test void controllerCreatesDistinctTransientInputsBeforeSchedulingExecution() {
         List<Runnable> pending=new ArrayList<>(); List<LoginInputData> received=new ArrayList<>();

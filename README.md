@@ -494,7 +494,8 @@ As a student, I want to be able to have a suggested prioritization of today's ta
 
 ### Story 5
 
-The following sub-cases supplement Stories 1–4 with the missing nice-to-have features and required scenarios.
+- The following sub-cases supplement Stories 1–4 with the missing nice-to-have features and required scenarios.
+- The stories below exist due to the nice-to-have features added, plus filling logical gaps in the above stories.
 
 #### Sub Case 5A Name
 

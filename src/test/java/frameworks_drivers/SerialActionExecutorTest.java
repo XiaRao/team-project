@@ -1,40 +1,106 @@
 package frameworks_drivers;
-import frameworks_drivers.swing.*;
+
+import frameworks_drivers.swing.SerialActionExecutor;
 import interface_adapter.ViewModelManager;
-import org.junit.jupiter.api.Test;
-import javax.swing.SwingUtilities;
-import java.util.*;
+import org.junit.jupiter.api.*;
+import org.mockito.MockedStatic;
+
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.*;
-import java.util.concurrent.atomic.*;
+
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+/** Controls executor tasks and UI callbacks explicitly; real threads/EDT are tested separately. */
 class SerialActionExecutorTest {
-    @Test void ioIsOffEdtSerializedAndUiRemainsBusyUntilTheWholeQueueFinishes() throws Exception {
-        ViewModelManager navigation=new ViewModelManager(); List<Boolean> busy=Collections.synchronizedList(new ArrayList<>());
-        CountDownLatch firstStarted=new CountDownLatch(1), releaseFirst=new CountDownLatch(1), secondStarted=new CountDownLatch(1), releaseSecond=new CountDownLatch(1), finished=new CountDownLatch(1);
-        AtomicReference<Throwable> error=new AtomicReference<>();
-        navigation.addListener(new ViewModelManager.Listener(){
-            public void stateChanged(){} public void warningRaised(String message){error.set(new AssertionError(message));}
-            public void busyChanged(boolean value){if(!SwingUtilities.isEventDispatchThread()) error.set(new AssertionError("UI must run on EDT")); busy.add(value); if(!value) finished.countDown();}
-        });
-        try(SerialActionExecutor actions=new SerialActionExecutor(navigation,new SwingUiDispatcher())) {
-            SwingUtilities.invokeAndWait(() -> actions.execute(() -> {
-                if(SwingUtilities.isEventDispatchThread()) error.set(new AssertionError("I/O on EDT")); firstStarted.countDown(); await(releaseFirst,error);
-            }));
-            assertTrue(firstStarted.await(5,TimeUnit.SECONDS));
-            SwingUtilities.invokeAndWait(() -> actions.execute(() -> {secondStarted.countDown(); await(releaseSecond,error);}));
-            assertEquals(1L,secondStarted.getCount()); releaseFirst.countDown(); assertTrue(secondStarted.await(5,TimeUnit.SECONDS));
-            assertEquals(List.of(true),busy); releaseSecond.countDown(); assertTrue(finished.await(5,TimeUnit.SECONDS)); assertEquals(List.of(true,false),busy); assertNull(error.get());
-        } finally {releaseFirst.countDown(); releaseSecond.countDown();}
+    final ExecutorService worker = mock(ExecutorService.class);
+    final ViewModelManager navigation = mock(ViewModelManager.class);
+    final List<Runnable> work = new ArrayList<>(), publications = new ArrayList<>();
+    MockedStatic<Executors> executors;
+    SerialActionExecutor actions;
+
+    @BeforeEach void createControlledExecutor() {
+        doAnswer(call -> { work.add(call.getArgument(0)); return null; }).when(worker).execute(any(Runnable.class));
+        executors = mockStatic(Executors.class);
+        executors.when(() -> Executors.newSingleThreadExecutor(any(ThreadFactory.class))).thenReturn(worker);
+        actions = new SerialActionExecutor(navigation, publications::add);
     }
-    @Test void unexpectedActionFailureReleasesBusyAndDoesNotStopTheNextAction() throws Exception {
-        ViewModelManager navigation=new ViewModelManager(); CountDownLatch idle=new CountDownLatch(1); List<String> warnings=new ArrayList<>(); AtomicBoolean ran=new AtomicBoolean();
-        navigation.addListener(new ViewModelManager.Listener(){public void stateChanged(){} public void warningRaised(String message){warnings.add(message);} public void busyChanged(boolean value){if(!value)idle.countDown();}});
-        try(SerialActionExecutor actions=new SerialActionExecutor(navigation,new SwingUiDispatcher())) {
-            SwingUtilities.invokeAndWait(() -> {actions.execute(() -> {throw new IllegalStateException("failure");}); actions.execute(() -> ran.set(true));});
-            assertTrue(idle.await(5,TimeUnit.SECONDS)); assertTrue(ran.get()); assertEquals(List.of("Unable to complete the action."),warnings);
-        }
+    @AfterEach void close() {
+        if (actions != null) actions.close();
+        if (executors != null) executors.close();
     }
-    static void await(CountDownLatch latch,AtomicReference<Throwable> error) {
-        try{if(!latch.await(5,TimeUnit.SECONDS))error.set(new AssertionError("Timed out"));}catch(InterruptedException failure){Thread.currentThread().interrupt();error.set(failure);}
+    void publishAll() { while (!publications.isEmpty()) publications.remove(0).run(); }
+
+    @Test void actionAndBusySignalsWaitForTheirInjectedSchedulers() {
+        Runnable action = mock(Runnable.class);
+        actions.execute(action);
+        assertEquals(1, work.size()); assertEquals(1, publications.size());
+        verifyNoInteractions(action, navigation);
+        publishAll(); verify(navigation).notifyBusy(true); verifyNoInteractions(action);
+        work.remove(0).run();
+        verify(action, times(1)).run(); verify(navigation, never()).notifyBusy(false);
+        publishAll();
+        org.mockito.InOrder order = inOrder(navigation, action);
+        order.verify(navigation).notifyBusy(true); order.verify(action).run(); order.verify(navigation).notifyBusy(false);
+        verify(navigation, never()).notifyWarning(anyString());
+    }
+
+    @Test void queuedActionsKeepBusyUntilTheLastOneCompletes() {
+        Runnable first = mock(Runnable.class), second = mock(Runnable.class);
+        actions.execute(first); actions.execute(second);
+        assertEquals(2, work.size()); assertEquals(1, publications.size()); publishAll();
+        work.remove(0).run();
+        assertTrue(publications.isEmpty()); verify(navigation, never()).notifyBusy(false);
+        verifyNoInteractions(second);
+        work.remove(0).run(); publishAll();
+        org.mockito.InOrder order = inOrder(first, second, navigation);
+        order.verify(navigation).notifyBusy(true); order.verify(first).run(); order.verify(second).run();
+        order.verify(navigation).notifyBusy(false);
+        verify(navigation, times(1)).notifyBusy(true);
+    }
+
+    @Test void actionFailurePublishesWarningAndDoesNotPreventTheNextQueuedAction() {
+        Runnable next = mock(Runnable.class);
+        actions.execute(() -> { throw new IllegalArgumentException("failure"); }); actions.execute(next);
+        publishAll(); work.remove(0).run();
+        verify(navigation, never()).notifyWarning(anyString());
+        publishAll(); verify(navigation).notifyWarning("Unable to complete the action.");
+        verify(navigation, never()).notifyBusy(false);
+        work.remove(0).run(); publishAll();
+        verify(next).run(); verify(navigation).notifyBusy(false);
+    }
+
+    @Test void rejectedSubmissionRestoresBusyAccountingAndAllowsAnotherSubmission() {
+        RejectedExecutionException failure = new RejectedExecutionException("rejected");
+        doThrow(failure).doAnswer(call -> { work.add(call.getArgument(0)); return null; })
+                .when(worker).execute(any(Runnable.class));
+        Runnable first = mock(Runnable.class), retry = mock(Runnable.class);
+        assertSame(failure, assertThrows(RejectedExecutionException.class, () -> actions.execute(first)));
+        publishAll();
+        org.mockito.InOrder order = inOrder(navigation);
+        order.verify(navigation).notifyBusy(true); order.verify(navigation).notifyBusy(false);
+        verifyNoInteractions(first);
+        actions.execute(retry); publishAll(); work.remove(0).run(); publishAll();
+        verify(retry).run();
+        verify(navigation, times(2)).notifyBusy(true); verify(navigation, times(2)).notifyBusy(false);
+        verify(navigation, never()).notifyWarning(anyString());
+    }
+
+    @Test void staleIdleCallbackCannotClearBusyWhileANewerActionIsPending() {
+        actions.execute(() -> { }); publishAll(); work.remove(0).run();
+        assertEquals(1, publications.size());
+        actions.execute(() -> { });
+        publications.remove(0).run();
+        verify(navigation, never()).notifyBusy(false);
+        publishAll(); work.remove(0).run(); publishAll();
+        verify(navigation, times(2)).notifyBusy(true); verify(navigation, times(1)).notifyBusy(false);
+    }
+
+    @Test void closeUsesGracefulShutdownAndDoesNotDiscardQueuedTasks() {
+        Runnable action = mock(Runnable.class);
+        actions.execute(action); actions.close();
+        verify(worker).shutdown(); verify(worker, never()).shutdownNow();
+        work.remove(0).run(); publishAll(); verify(action).run(); verify(navigation).notifyBusy(false);
     }
 }
