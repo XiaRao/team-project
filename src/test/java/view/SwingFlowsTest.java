@@ -17,6 +17,9 @@ import java.awt.image.BufferedImage;
 import java.nio.file.*;
 import java.time.LocalDate;
 import java.util.Set;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.*;
 class SwingFlowsTest {
@@ -116,6 +119,76 @@ class SwingFlowsTest {
             MonitoringView monitor=new MonitoringView(monitoring,new MonitoringController(input->requests.incrementAndGet(),Runnable::run),new ViewModelManager());
             monitoring.notifyStateChanged(); monitor.stateChanged(); assertEquals(0,requests.get());
         });
+    }
+    @Test void productionExecutorRunsTheWholeFlowOffEdtAndPublishesBeforeBecomingIdle() throws Exception {
+        app.close();
+        AppBuilder builder = new AppBuilder(database)
+                .withHolidayApi((country, year) -> {
+                    assertFalse(SwingUtilities.isEventDispatchThread());
+                    return Set.of();
+                })
+                .withAiApi(prompt -> {
+                    assertFalse(SwingUtilities.isEventDispatchThread());
+                    aiCalls.incrementAndGet();
+                    return "Study advice";
+                })
+                .withPromptTemplate("{{tasks}}")
+                .withDialogs(dialogs);
+        BlockingQueue<Boolean> busy = new LinkedBlockingQueue<>();
+        edt(() -> {
+            app = builder.build();
+            app.navigation.addListener(new ViewModelManager.Listener() {
+                public void stateChanged() { assertTrue(SwingUtilities.isEventDispatchThread()); }
+                public void warningRaised(String message) { fail(message); }
+                public void busyChanged(boolean value) {
+                    assertTrue(SwingUtilities.isEventDispatchThread());
+                    busy.add(value);
+                }
+            });
+        });
+        backgroundAction(busy, () -> {
+            click("welcome.signup");
+            text("signup.username", "background student");
+            click("signup.submit");
+        });
+        edt(() -> assertEquals(ViewModelManager.Screen.LOGIN, app.navigation.getActiveView()));
+        backgroundAction(busy, () -> {
+            text("login.username", "background student");
+            click("login.submit");
+        });
+        edt(() -> assertEquals(ViewModelManager.Screen.BASE, app.navigation.getActiveView()));
+        backgroundAction(busy, () -> {
+            click("base.create");
+            text("create.title", "Saved in the background");
+            text("create.deadline", LocalDate.now().plusDays(3).toString());
+            click("create.submit");
+        });
+        edt(() -> assertEquals("", find(app.views, "create.title", JTextField.class).getText()));
+        backgroundAction(busy, () -> {
+            click("create.cancel");
+            click("base.monitoring");
+        });
+        edt(() -> {
+            assertEquals(ViewModelManager.Screen.MONITORING, app.navigation.getActiveView());
+            assertEquals(1, find(app.views, "monitoring.tasks", JTable.class).getRowCount());
+            assertEquals("Study advice", find(app.views, "monitoring.comment", JTextArea.class).getText());
+        });
+        backgroundAction(busy, () -> {
+            click("monitoring.back");
+            click("base.logout");
+        });
+        edt(() -> {
+            assertEquals(ViewModelManager.Screen.WELCOME, app.navigation.getActiveView());
+            assertEquals(0, find(app.views, "monitoring.tasks", JTable.class).getRowCount());
+            assertEquals("", find(app.views, "monitoring.comment", JTextArea.class).getText());
+        });
+        assertEquals(1, aiCalls.get());
+        assertEquals("Saved in the background", new SqliteUserRepository(database).loadUser(1).getTask(1).getTitle());
+    }
+    void backgroundAction(BlockingQueue<Boolean> busy, Runnable action) throws Exception {
+        edt(action);
+        assertEquals(Boolean.TRUE, busy.poll(5, TimeUnit.SECONDS));
+        assertEquals(Boolean.FALSE, busy.poll(5, TimeUnit.SECONDS));
     }
     @Test void renderRepresentativeScreensToBuildArtifacts() throws Exception {
         edt(()->{

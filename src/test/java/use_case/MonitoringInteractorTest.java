@@ -137,4 +137,57 @@ class MonitoringInteractorTest {
                 .execute(new MonitoringInputData(SortingStrategy.BY_DUE_DATE, SortingStrategy.BY_DUE_DATE, MonitoringInputData.Intent.OPEN));
         assertEquals(StorageFailure.Operation.WRITE, output.storage.operation); assertEquals(0, output.successes); assertTrue(cache.entries.isEmpty());
     }
+    @Test void holidayCacheReadFailureAbortsPublicationAndAi() {
+        task("Task", 1, 1, 0, DifficultyLevel.EASY);
+        FakeHolidayCache cache = new FakeHolidayCache();
+        cache.failRead = true;
+        HolidayLookupService service = new HolidayLookupService(cache, (country, year) -> {
+            fail("The holiday API must not run after a cache read failure");
+            return Set.of();
+        });
+        interactor(service, text -> {
+            fail("AI must not run after a cache read failure");
+            return null;
+        }).execute(new MonitoringInputData(SortingStrategy.BY_DUE_DATE,
+                SortingStrategy.BY_DUE_DATE, MonitoringInputData.Intent.OPEN));
+        assertEquals(StorageFailure.Operation.READ, output.storage.operation);
+        assertEquals(0, output.successes);
+        assertEquals(0, cache.writes);
+    }
+
+    @Test void monitoringReadsTheCurrentAccountThroughItsOwnPortOnEveryExecution() {
+        task("First account", 2, 1, 0, DifficultyLevel.EASY);
+        StudentTaskUser second = new StudentUserFactory(2).createStudentUser("other", "", Country.US);
+        second.addTask(second.studentTaskFactory.createStudentTask("Second account", "", today.plusDays(2)));
+        users.accounts.put(2, second);
+        List<Integer> requestedUsers = new ArrayList<>();
+        List<Country> requestedCountries = new ArrayList<>();
+        MonitoringDataAccessInterface data = userId -> {
+            requestedUsers.add(userId);
+            StudentTaskUser account = users.accounts.get(userId);
+            return new MonitoringData(account.getCountryCode(), account.getTasks());
+        };
+        MonitoringInteractor monitor = new MonitoringInteractor(data, session,
+                new StudentTaskSortingStrategyFactory(), (country, dates) -> {
+                    requestedCountries.add(country);
+                    return new HolidayLookupResult(Map.of(today.plusDays(2), HolidayStatus.NOT_HOLIDAY), false);
+                }, text -> "Comment", new MonitoringPromptBuilder("{{tasks}}"),
+                Clock.systemDefaultZone(), output);
+        execute(monitor, SortingStrategy.BY_DUE_DATE, SortingStrategy.BY_DUE_DATE);
+        assertEquals("First account", output.monitoring.rows.get(0).task.title);
+        session.setCurrentUserUniqueId(2);
+        execute(monitor, SortingStrategy.BY_DUE_DATE, SortingStrategy.BY_DUE_DATE);
+        assertEquals("Second account", output.monitoring.rows.get(0).task.title);
+        assertEquals(2, output.monitoring.rows.get(0).task.userId);
+        assertEquals(List.of(1, 2), requestedUsers);
+        assertEquals(List.of(Country.CA, Country.US), requestedCountries);
+        session.clearUser();
+        // Reuse the same interactor: a logged-out execution must not read an old account.
+        monitor.execute(new MonitoringInputData(SortingStrategy.BY_DUE_DATE,
+                SortingStrategy.BY_DUE_DATE, MonitoringInputData.Intent.UPDATE));
+        assertEquals(List.of(1, 2), requestedUsers);
+        assertEquals(List.of(Country.CA, Country.US), requestedCountries);
+        assertEquals(2, output.successes);
+        assertEquals("Please log in first.", output.error.message());
+    }
 }

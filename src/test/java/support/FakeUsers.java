@@ -7,6 +7,7 @@ import use_case.create_task.CreateTaskUserDataAccessInterface;
 import use_case.edit_task.EditTaskUserDataAccessInterface;
 import use_case.delete_task.DeleteTaskUserDataAccessInterface;
 import use_case.monitoring.MonitoringDataAccessInterface;
+import use_case.monitoring.MonitoringData;
 import java.util.*;
 /** A recording persistence double, deliberately separate from the real Entity graph. */
 public final class FakeUsers implements LoginDataAccessInterface, SignUpUserDataAccessInterface,
@@ -33,6 +34,10 @@ public final class FakeUsers implements LoginDataAccessInterface, SignUpUserData
         reading();
         if (failLoad || !accounts.containsKey(userId)) throw new StorageFailure(StorageFailure.Operation.READ, new Exception("restore"));
         return accounts.get(userId);
+    }
+    @Override public MonitoringData loadMonitoringData(int userId) {
+        StudentTaskUser user = loadUser(userId);
+        return new MonitoringData(user.getCountryCode(), user.getTasks());
     }
     @Override public void saveUser(StudentTaskUser candidate, int next) { writing(); writtenUser = candidate; savedCounter = next; accounts.put(candidate.getUniqueUserId(), candidate); }
     @Override public void saveTask(StudentTask candidate, int next) { writing(); writtenTask = candidate; savedCounter = next; }

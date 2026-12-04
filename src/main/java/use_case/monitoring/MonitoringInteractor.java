@@ -27,9 +27,10 @@ public final class MonitoringInteractor implements MonitoringInputBoundary {
     @Override public void execute(MonitoringInputData input) {
         MonitoringOutputData result;
         try {
+            int userId = session.getCurrentUserUniqueId();
             LocalDate today = LocalDate.now(clock);
-            StudentTaskUser owner = users.loadUser(session.getCurrentUserUniqueId());
-            List<StudentTask> incomplete = new StudentTaskCompletionClassification(owner.getTasks()).getTasks(TaskCompletion.INCOMPLETE);
+            MonitoringData data = users.loadMonitoringData(userId);
+            List<StudentTask> incomplete = new StudentTaskCompletionClassification(data.tasks).getTasks(TaskCompletion.INCOMPLETE);
             StudentTaskOverdueClassification due = new StudentTaskOverdueClassification(incomplete, today);
             List<StudentTask> overdue = due.getTasks(TaskDue.OVERDUE);
             List<StudentTask> upcoming = due.getTasks(TaskDue.INCOMING);
@@ -39,21 +40,26 @@ public final class MonitoringInteractor implements MonitoringInputBoundary {
             List<StudentTask> selected = new ArrayList<>(upcoming.subList(0, Math.min(3, upcoming.size())));
             selected.sort(strategies.createStrategy(input.ordering));
             List<StudentTask> displayed = new ArrayList<>(overdue); displayed.addAll(selected);
-            HolidayLookupResult holidayResult = holidays.lookup(owner.getCountryCode(), displayed.stream()
-                    .map(StudentTask::getDeadline).collect(Collectors.toList()));
             List<MonitoringTaskData> rows = new ArrayList<>();
             for (StudentTask task : displayed) {
                 MonitoringTaskData.WorkloadKind kind;
                 BigDecimal hours = null;
                 if (!task.getDeadline().isAfter(today)) kind = MonitoringTaskData.WorkloadKind.OVERDUE;
-                else if (task.getDeadline().equals(today.plusDays(1))) kind = MonitoringTaskData.WorkloadKind.URGENT;
+                else if (task.getDeadline().equals(today.plusDays(1))) {
+                    SuggestedHoursToWorkPerDay.getSuggestedHoursToWorkPerDay(task, today);
+                    kind = MonitoringTaskData.WorkloadKind.URGENT;
+                }
                 else {
                     kind = MonitoringTaskData.WorkloadKind.FINITE;
                     hours = SuggestedHoursToWorkPerDay.getSuggestedHoursToWorkPerDayForDisplay(task, today);
                 }
-                rows.add(new MonitoringTaskData(TaskData.from(task), kind, hours,
-                        holidayResult.statusByDate.get(task.getDeadline())));
+                rows.add(new MonitoringTaskData(TaskData.from(task), kind, hours, HolidayStatus.UNKNOWN));
             }
+            HolidayLookupResult holidayResult = holidays.lookup(data.country, displayed.stream()
+                    .map(StudentTask::getDeadline).collect(Collectors.toList()));
+            rows = rows.stream().map(row -> new MonitoringTaskData(row.task, row.workloadKind,
+                    row.suggestedHours, holidayResult.statusByDate.getOrDefault(row.task.deadline, HolidayStatus.UNKNOWN)))
+                    .collect(Collectors.toList());
             String comment;
             try {
                 comment = ai.generateComment(prompt.render(rows, input, today));

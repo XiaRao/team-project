@@ -6,6 +6,7 @@ import use_case.create_task.CreateTaskUserDataAccessInterface;
 import use_case.edit_task.EditTaskUserDataAccessInterface;
 import use_case.delete_task.DeleteTaskUserDataAccessInterface;
 import use_case.monitoring.MonitoringDataAccessInterface;
+import use_case.monitoring.MonitoringData;
 import java.sql.*;
 import java.time.LocalDate;
 import java.util.Collections;
@@ -15,6 +16,10 @@ public final class SqliteUserRepository implements LoginDataAccessInterface, Sig
         MonitoringDataAccessInterface {
     private final SqliteDatabase database;
     public SqliteUserRepository(SqliteDatabase database) { this.database = database; }
+    @Override public MonitoringData loadMonitoringData(int userId) {
+        StudentTaskUser owner = loadUser(userId);
+        return new MonitoringData(owner.getCountryCode(), owner.getTasks());
+    }
     @Override public boolean existsByUsername(String username) { return findByUsername(username) != null; }
     @Override public AccountCredentials findByUsername(String username) {
         return database.read(connection -> {
