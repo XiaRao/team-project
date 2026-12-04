@@ -10,12 +10,9 @@ import javax.net.ssl.*;
 import java.io.*;
 import java.net.*;
 import java.net.http.*;
-import java.nio.ByteBuffer;
-import java.nio.charset.StandardCharsets;
 import java.time.*;
 import java.util.*;
 import java.util.concurrent.*;
-import java.util.concurrent.Flow;
 import static org.junit.jupiter.api.Assertions.*;
 class ApiAdaptersTest {
     final StubHttpClient client = new StubHttpClient();
@@ -71,14 +68,7 @@ class ApiAdaptersTest {
         return "{\"date\":\""+date+"\",\"countryCode\":\"CA\",\"nationalHoliday\":"+national+",\"holidayTypes\":[\""+type+"\"]}";
     }
     static String body(HttpRequest request) {
-        ByteArrayOutputStream bytes=new ByteArrayOutputStream(); CompletableFuture<Void> done=new CompletableFuture<>();
-        request.bodyPublisher().orElseThrow().subscribe(new Flow.Subscriber<ByteBuffer>() {
-            public void onSubscribe(Flow.Subscription subscription) { subscription.request(Long.MAX_VALUE); }
-            public void onNext(ByteBuffer buffer) { byte[] data=new byte[buffer.remaining()]; buffer.get(data); bytes.write(data,0,data.length); }
-            public void onError(Throwable failure) { done.completeExceptionally(failure); }
-            public void onComplete() { done.complete(null); }
-        });
-        done.join(); return new String(bytes.toByteArray(),StandardCharsets.UTF_8);
+        return HttpTestSupport.body(request);
     }
     static final class StubHttpClient extends HttpClient {
         String body="[]"; int status=200,calls; HttpRequest request; boolean ioFailure,interrupted;
