@@ -1,0 +1,135 @@
+@startuml PresentationUseCaseWalkThroughDiagram
+
+' Presentation slice: UseCase4B -> UseCase3 -> MonitoringOutput, successful UPDATE.
+' The workload preset sets both choices to BY_SUGGESTED_HOURS_TO_WORK_PER_DAY.
+' Before/after screenshots and the interactor excerpt belong on companion slides.
+' All class/interface names match the implementation; line breaks are visual only.
+' Only selected members are shown. ViewModel operations are inherited.
+' Blue numbers annotate calls through held references, not sequence-diagram edges.
+' Follow a boundary call to its implementing class across the dashed triangle.
+' Step 6 is marked beside setState to keep the listener relationship unobscured.
+' The Presenter publishes the new State with setState and notifyStateChanged.
+' Hollow diamonds mean held references; dashed triangles mean implementation.
+' Three Use Case ports are expanded; the note names three other injected ports.
+' Their implementations, caching, error paths, wiring and scheduling are omitted.
+' InputData/OutputData are transient method arguments, not retained input fields.
+' The interactor receives the factory and uses returned comparators locally.
+' Neither the factory nor the interactor retains comparator instances as fields.
+' No aggregation is drawn for those temporary comparator uses.
+' The View implements ViewModelListener; the model stores listener interfaces.
+' Only o--> and ..|> are visible UML relationships; hidden edges control layout.
+' Smetana is bundled with PlantUML; no external assets or Graphviz are required.
+
+!pragma layout smetana
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam defaultFontName Arial
+skinparam defaultFontSize 20
+skinparam defaultFontColor #152B42
+skinparam classFontSize 23
+skinparam classFontStyle bold
+skinparam classAttributeFontSize 19
+skinparam classStereotypeFontSize 15
+skinparam classAttributeIconSize 0
+skinparam classBorderColor #64748B
+skinparam ArrowColor #94A3B8
+skinparam ArrowFontSize 18
+skinparam ArrowThickness 1.5
+skinparam nodesep 30
+skinparam ranksep 46
+skinparam padding 7
+skinparam genericDisplay old
+skinparam linetype polyline
+skinparam legendFontSize 18
+hide circle
+hide empty members
+top to bottom direction
+
+title <size:30>Switch Monitoring to suggested hours per day</size>\n<size:20>Due-date preset -> Workload preset | selection = ordering | intent = UPDATE</size>
+
+class "Monitoring\nView" as MonitoringView <<Swing UI>> #F1F5F9
+class "Monitoring\nController" as MonitoringController <<Interface Adapters>> #DBEAFE {
+  + update(selection, ordering)
+}
+class "Monitoring\nPresenter" as MonitoringPresenter <<Interface Adapters>> #DBEAFE
+class "Monitoring\nViewModel" as MonitoringViewModel <<Interface Adapters>> #DBEAFE {
+  + setState(state) <color:#1D4ED8><b>[6]</b></color>
+  + notifyStateChanged()
+  + getState()
+}
+interface ViewModelListener <<listener interface>> #DBEAFE {
+  + stateChanged()
+}
+interface "Monitoring\nInputBoundary" as MonitoringInputBoundary <<Use Case interface>> #CCFBF1 {
+  + execute(input)
+}
+class "Monitoring\nInteractor" as MonitoringInteractor <<Use Cases>> #99F6E4 {
+  + execute(input)
+}
+interface "Monitoring\nOutputBoundary" as MonitoringOutputBoundary <<Use Case interface>> #CCFBF1 {
+  + prepareSuccessView(output)
+}
+interface "Monitoring\nDataAccessInterface" as MonitoringDataAccessInterface <<Use Case interface>> #CCFBF1
+class "StudentTask\nSortingStrategyFactory" as StrategyFactory <<Entities>> #FEF3C7 {
+  + createStrategy(choice): Comparator
+}
+interface "Comparator<StudentTask>" as TaskComparator <<JDK strategy interface>> #FEF3C7 {
+  + compare(first, second)
+}
+class "SortingByDueDate\nStrategy" as DueDateStrategy <<Entities>> #FEF3C7
+class "SortingBySuggestedHours\nToWorkPerDayStrategy" as WorkloadStrategy <<Entities>> #FDE68A
+
+MonitoringView -[hidden]right- MonitoringController
+MonitoringController -[hidden]right- MonitoringInputBoundary
+MonitoringInputBoundary -[hidden]right- MonitoringDataAccessInterface
+MonitoringDataAccessInterface -[hidden]right- DueDateStrategy
+MonitoringViewModel -[hidden]right- MonitoringPresenter
+MonitoringPresenter -[hidden]right- MonitoringOutputBoundary
+MonitoringOutputBoundary -[hidden]right- MonitoringInteractor
+MonitoringInteractor -[hidden]right- StrategyFactory
+StrategyFactory -[hidden]right- WorkloadStrategy
+ViewModelListener -[hidden]right- TaskComparator
+MonitoringView -[hidden]down- MonitoringViewModel
+MonitoringViewModel -[hidden]down- ViewModelListener
+MonitoringController -[hidden]down- MonitoringPresenter
+MonitoringInputBoundary -[hidden]down- MonitoringOutputBoundary
+MonitoringDataAccessInterface -[hidden]down- MonitoringInteractor
+DueDateStrategy -[hidden]down- WorkloadStrategy
+WorkloadStrategy -[hidden]down- TaskComparator
+
+MonitoringView o-[#1D4ED8,thickness=3,norank]right-> MonitoringController : <b>1</b> update
+MonitoringController o-[#1D4ED8,thickness=3,norank]right-> MonitoringInputBoundary : <b>2</b> execute
+MonitoringInteractor ..[#6D28D9,norank]up|> MonitoringInputBoundary
+MonitoringInteractor o-[#1D4ED8,thickness=3,norank]left-> MonitoringOutputBoundary : <b>5</b> output
+MonitoringPresenter ..[#6D28D9,norank]right|> MonitoringOutputBoundary
+MonitoringPresenter o-[#1D4ED8,thickness=3,norank]left-> MonitoringViewModel
+MonitoringViewModel o-[#1D4ED8,thickness=3,norank]down-> ViewModelListener : <b>7</b> callback
+MonitoringView ..[#6D28D9,norank]left|> ViewModelListener
+MonitoringView o-[#1D4ED8,thickness=3,norank]down-> MonitoringViewModel : <b>8</b> getState / redraw
+MonitoringInteractor o-[#1D4ED8,thickness=3,norank]up-> MonitoringDataAccessInterface : <b>3</b> load
+MonitoringInteractor o-[#1D4ED8,thickness=3,norank]right-> StrategyFactory : <b>4</b> strategies
+DueDateStrategy ..[norank]down|> TaskComparator
+WorkloadStrategy ..[norank]down|> TaskComparator
+
+note bottom of MonitoringInteractor #ECFDF5
+  <b>Other injected Use Case interfaces</b>
+  SessionManagerBoundary
+  HolidayLookupBoundary
+  AiCommentApiBoundary
+end note
+
+note bottom of StrategyFactory #FFFDF5
+  Returns Comparator<StudentTask>.
+  Use it to select up to 3 upcoming tasks,
+  then order only those selected tasks.
+  Overdue tasks keep due-date order.
+end note
+
+legend bottom
+  <back:#CCFBF1> Use Cases </back>   <back:#DBEAFE> Interface Adapters </back>   <back:#F1F5F9> Frameworks & Drivers </back>   <back:#FEF3C7> Entities / JDK comparators </back>
+  <b>1-8</b> successful calls | hollow diamond: held reference | dashed triangle: implements
+  input = MonitoringInputData | output = MonitoringOutputData | selected / inherited members shown
+  Follow each boundary call to its implementation. UPDATE redraws the existing view.
+endlegend
+@enduml
