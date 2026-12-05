@@ -1,16 +1,16 @@
 package integration_tests.controller_interactor;
 
 import entity.*;
-import frameworks_drivers.persistence.SqliteHolidayCache;
-import interface_adapter.ViewModelManager;
-import interface_adapter.create_task.CreateTaskState;
-import interface_adapter.login.LoginState;
-import interface_adapter.sign_up.SignUpState;
+import frameworksdrivers.persistence.SqliteHolidayCache;
+import interfaceadapter.ViewModelManager;
+import interfaceadapter.createtask.CreateTaskState;
+import interfaceadapter.login.LoginState;
+import interfaceadapter.signup.SignUpState;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.*;
-import use_case.common.TaskFields;
-import use_case.holiday.HolidayStatus;
+import usecase.common.TaskFields;
+import usecase.holiday.HolidayStatus;
 
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
@@ -120,7 +120,7 @@ class StorageFailureIntegrationTest extends ControllerFixture {
         assertEquals(30, saved.getTask(1).getCompletionProgress());
         assertEquals(2, saved.studentTaskFactory.getNextTaskUniqueId());
         assertNull(users.findByUsername("new"));
-        if (action == Action.HOLIDAY) assertTrue(new frameworks_drivers.persistence.SqliteHolidayCache(database)
+        if (action == Action.HOLIDAY) assertTrue(new frameworksdrivers.persistence.SqliteHolidayCache(database)
                 .findCountryYears(Country.CA, java.util.Set.of(today.plusDays(3).getYear())).isEmpty());
 
         sql("DROP TRIGGER reject_write"); warnings.clear();
@@ -167,7 +167,7 @@ class StorageFailureIntegrationTest extends ControllerFixture {
         login.login("student", "password");
         assertEquals(List.of(READ_WARNING), warnings);
         assertUnchanged(before, ViewModelManager.Screen.LOGIN, stateCount, navigationCount);
-        assertThrows(use_case.session.NotAuthenticated.class, session::getCurrentUserUniqueId);
+        assertThrows(usecase.session.NotAuthenticated.class, session::getCurrentUserUniqueId);
     }
 
     @ParameterizedTest @ValueSource(booleans = {false, true})

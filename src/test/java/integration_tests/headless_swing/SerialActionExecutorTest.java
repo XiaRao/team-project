@@ -1,6 +1,6 @@
 package integration_tests.headless_swing;
-import frameworks_drivers.swing.*;
-import interface_adapter.ViewModelManager;
+import frameworksdrivers.swing.*;
+import interfaceadapter.ViewModelManager;
 import org.junit.jupiter.api.Test;
 import javax.swing.SwingUtilities;
 import java.util.*;

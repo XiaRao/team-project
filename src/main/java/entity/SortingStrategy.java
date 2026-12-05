@@ -1,5 +1,6 @@
 package entity;
 
+/** Identifies supported task selection and ordering strategies for monitoring. */
 public enum SortingStrategy {
 
   BY_DUE_DATE(
@@ -26,6 +27,7 @@ public enum SortingStrategy {
   public String getDisplayName() {
     return this.displayName;
   }
+
   public String getContext() {
     return this.context;
   }

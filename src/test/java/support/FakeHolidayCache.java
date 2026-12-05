@@ -1,7 +1,7 @@
 package support;
 import entity.Country;
-import use_case.common.StorageFailure;
-import use_case.holiday.HolidayCacheDataAccessInterface;
+import usecase.common.StorageFailure;
+import usecase.holiday.HolidayCacheDataAccessInterface;
 import java.time.LocalDate;
 import java.util.*;
 public final class FakeHolidayCache implements HolidayCacheDataAccessInterface {

@@ -5,7 +5,7 @@ package entity;
  * Canada is first; all remaining entries are alphabetized by their ISO
  * English short display names, ignoring diacritics.
  *
- * Source: https://nagerholidays.com/country/coverage
+ * <p>Source: https://nagerholidays.com/country/coverage
  */
 public enum Country {
   CA("Canada"),

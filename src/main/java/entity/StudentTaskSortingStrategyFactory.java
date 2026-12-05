@@ -36,7 +36,7 @@ public class StudentTaskSortingStrategyFactory {
    *
    * @param strategy the nonnull ordering strategy to instantiate
    * @return a new student-task comparator for the requested strategy
-   * @throws NullPointerException if strategy is null
+   * @throws NullPointerException          if strategy is null
    * @throws UnsupportedOperationException if the strategy has no implemented mapping
    */
   public Comparator<StudentTask> createStrategy(SortingStrategy strategy) {

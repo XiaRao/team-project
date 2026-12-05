@@ -1,11 +1,11 @@
 package integration_tests.headless_swing;
 
-import frameworks_drivers.swing.SwingUiDispatcher;
-import interface_adapter.ViewModelManager;
-import interface_adapter.create_task.CreateTaskPresenter;
-import interface_adapter.create_task.CreateTaskViewModel;
+import frameworksdrivers.swing.SwingUiDispatcher;
+import interfaceadapter.ViewModelManager;
+import interfaceadapter.createtask.CreateTaskPresenter;
+import interfaceadapter.createtask.CreateTaskViewModel;
 import org.junit.jupiter.api.Test;
-import use_case.common.ErrorOutputData;
+import usecase.common.ErrorOutputData;
 
 import javax.swing.SwingUtilities;
 import java.util.concurrent.atomic.AtomicBoolean;

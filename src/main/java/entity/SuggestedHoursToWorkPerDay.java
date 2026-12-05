@@ -32,7 +32,8 @@ public class SuggestedHoursToWorkPerDay {
    * Returns a finite workload in hours with scale one and HALF_UP rounding.
    * Use toPlainString() for display. Requires a deadline later than tomorrow.
    */
-  public static BigDecimal getSuggestedHoursToWorkPerDayForDisplay(StudentTask task, LocalDate today) {
+  public static BigDecimal getSuggestedHoursToWorkPerDayForDisplay(
+      StudentTask task, LocalDate today) {
     long daysLeft = getDaysLeft(task, today);
     if (daysLeft == 1) {
       throw new IllegalArgumentException("Tasks due tomorrow have infinite suggested workload.");
@@ -40,7 +41,9 @@ public class SuggestedHoursToWorkPerDay {
     return divideForDisplay(task, daysLeft);
   }
 
-  /** Compares ascending workloads exactly, including tomorrow's infinite workload. */
+  /**
+   * Compares ascending workloads exactly, including tomorrow's infinite workload.
+   */
   static int compareWorkloads(StudentTask first, StudentTask second, LocalDate today) {
     long firstDaysLeft = getDaysLeft(first, today);
     long secondDaysLeft = getDaysLeft(second, today);
@@ -71,7 +74,8 @@ public class SuggestedHoursToWorkPerDay {
   private static long getDaysLeft(StudentTask task, LocalDate today) {
     long daysLeft = ChronoUnit.DAYS.between(today, task.getDeadline());
     if (daysLeft <= 0) {
-      throw new IllegalArgumentException("Task is OVERDUE! Deadline of the task should not be on or before today.");
+      throw new IllegalArgumentException(
+          "Task is OVERDUE! Deadline of the task should not be on or before today.");
     }
     return daysLeft;
   }

@@ -1,16 +1,16 @@
 package integration_tests.controller_interactor;
 
 import entity.*;
-import interface_adapter.ViewModelManager;
-import interface_adapter.create_task.CreateTaskState;
-import interface_adapter.edit_task.EditTaskState;
-import interface_adapter.login.LoginState;
-import interface_adapter.sign_up.SignUpState;
+import interfaceadapter.ViewModelManager;
+import interfaceadapter.createtask.CreateTaskState;
+import interfaceadapter.edittask.EditTaskState;
+import interfaceadapter.login.LoginState;
+import interfaceadapter.signup.SignUpState;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.*;
-import use_case.common.*;
-import use_case.session.NotAuthenticated;
+import usecase.common.*;
+import usecase.session.NotAuthenticated;
 
 import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -258,7 +258,7 @@ class AccountTaskIntegrationTest extends ControllerFixture {
         assertTrue(welcomeObserved.get(), "Welcome observers must see the cleared session and models");
         assertEquals(ViewModelManager.Screen.WELCOME, navigation.getActiveView());
         assertEquals("Saved", users.loadUser(1).getTask(1).getTitle());
-        assertFalse(new frameworks_drivers.persistence.SqliteHolidayCache(database)
+        assertFalse(new frameworksdrivers.persistence.SqliteHolidayCache(database)
                 .findCountryYears(Country.CA, Set.of(today.plusDays(2).getYear())).isEmpty());
     }
 

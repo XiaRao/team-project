@@ -14,8 +14,10 @@ import java.util.Map;
  * @param <T> the type of task stored in each group
  * @param <S> the enum whose constants identify the groups
  */
-public abstract class Classification<T extends Task, S extends Enum<S>>{
-  /** Maps each group to its stored, mutable task list. */
+public abstract class Classification<T extends Task, S extends Enum<S>> {
+  /**
+   * Maps each group to its stored, mutable task list.
+   */
   private Map<S, List<T>> groupedTasks;
 
   /**

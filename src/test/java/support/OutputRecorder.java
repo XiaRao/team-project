@@ -1,12 +1,12 @@
 package support;
-import use_case.common.*;
-import use_case.login.*;
-import use_case.sign_up.*;
-import use_case.create_task.*;
-import use_case.edit_task.*;
-import use_case.delete_task.*;
-import use_case.log_off.*;
-import use_case.monitoring.*;
+import usecase.common.*;
+import usecase.login.*;
+import usecase.signup.*;
+import usecase.createtask.*;
+import usecase.edittask.*;
+import usecase.deletetask.*;
+import usecase.logoff.*;
+import usecase.monitoring.*;
 public final class OutputRecorder implements LoginOutputBoundary, SignUpOutputBoundary, CreateTaskOutputBoundary,
         EditTaskOutputBoundary, DeleteTaskOutputBoundary, LogOffOutputBoundary, MonitoringOutputBoundary {
     public LoginOutputData login; public SignUpOutputData signup; public CreateTaskOutputData create;
