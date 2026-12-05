@@ -1,0 +1,220 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="1350" viewBox="0 0 2400 1350" role="img" aria-labelledby="diagram-title diagram-description">
+<title id="diagram-title">Monitoring walkthrough: switch from due-date mode to suggested hours per day</title>
+<desc id="diagram-description">Simplified UML class diagram for the successful UseCase4B to UseCase3 to MonitoringOutput UPDATE. Eight numbered calls trace MonitoringView to MonitoringController, MonitoringInputBoundary and its MonitoringInteractor implementation; loading tasks through MonitoringDataAccessInterface; obtaining interchangeable sorting comparators; publishing through MonitoringOutputBoundary and MonitoringPresenter; updating MonitoringViewModel; notifying ViewModelListener, implemented by MonitoringView; and reading state to redraw the existing view. SessionManagerBoundary, HolidayLookupBoundary and AiCommentApiBoundary are additional use-case interfaces. Input and output data are transient method arguments. Only selected members and relationships are shown. Caching, failures, scheduling and construction are omitted.</desc>
+<defs>
+  <marker id="call-arrow" viewBox="0 -7 13 14" refX="12" refY="0" markerWidth="13" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M2,-6 L12,0 L2,6" fill="none" stroke="#1655BE" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  <marker id="reference-diamond" viewBox="0 -7 18 14" refX="0" refY="0" markerWidth="18" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L9,-6 L18,0 L9,6 Z" fill="#FFFFFF" stroke="#1655BE" stroke-width="2.2"/></marker>
+  <marker id="support-arrow" viewBox="0 -7 13 14" refX="12" refY="0" markerWidth="13" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M2,-6 L12,0 L2,6" fill="none" stroke="#719488" stroke-width="2.2"/></marker>
+  <marker id="support-diamond" viewBox="0 -7 18 14" refX="0" refY="0" markerWidth="18" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L9,-6 L18,0 L9,6 Z" fill="#FFFFFF" stroke="#719488" stroke-width="2"/></marker>
+  <marker id="implementation-triangle" viewBox="0 -10 19 20" refX="18" refY="0" markerWidth="19" markerHeight="20" markerUnits="userSpaceOnUse" orient="auto"><path d="M1,-9 L18,0 L1,9 Z" fill="#FFFFFF" stroke="#7745A8" stroke-width="2.4" stroke-linejoin="round"/></marker>
+  <style>
+    text { font-family: Arial, Helvetica, sans-serif; fill: #142C44; }
+    .call { fill: none; stroke: #1655BE; stroke-width: 3.5; stroke-linejoin: round; stroke-linecap: round; marker-start: url(#reference-diamond); marker-end: url(#call-arrow); }
+    .support { fill: none; stroke: #719488; stroke-width: 2.3; stroke-linejoin: round; marker-start: url(#support-diamond); marker-end: url(#support-arrow); }
+    .implementation { fill: none; stroke: #7745A8; stroke-width: 3; stroke-dasharray: 10 7; stroke-linejoin: round; marker-end: url(#implementation-triangle); }
+    .node-outline { fill: #FFFFFF; stroke: #7B8FA2; stroke-width: 2; }
+    .node-name { font-size: 30px; font-weight: 700; }
+    .stereotype { font-size: 20px; fill: #4D6074; }
+    .member { font-size: 24px; }
+    .layer-label { font-size: 25px; font-weight: 700; }
+    .step text { font-size: 25px; font-weight: 700; fill: #FFFFFF; text-anchor: middle; dominant-baseline: central; }
+    .step circle { fill: #1655BE; stroke: #FFFFFF; stroke-width: 4; }
+  </style>
+</defs>
+<rect width="2400" height="1350" fill="#FFFFFF"/>
+
+<text x="64" y="78" font-size="48" font-weight="700">Switch Monitoring to suggested hours per day</text>
+<text x="2340" y="77" font-size="26" style="fill:#4D6074" text-anchor="end">4B → 3 → MonitoringOutput</text>
+<text x="64" y="126" font-size="28" style="fill:#4D6074">Due-date preset → workload preset   |   selection = ordering   |   intent = UPDATE</text>
+<g aria-label="Frameworks &amp; Drivers layer"><rect x="40" y="180" width="370" height="1060" rx="7" fill="#FAFBFD" stroke="#DEE5EC" stroke-width="1.5"/>
+<text x="60" y="220" class="layer-label" style="fill:#4D6074">Frameworks &amp; Drivers</text>
+</g>
+<g aria-label="Interface Adapters layer"><rect x="460" y="180" width="390" height="1060" rx="7" fill="#F6F9FE" stroke="#DEE5EC" stroke-width="1.5"/>
+<text x="480" y="220" class="layer-label" style="fill:#28558E">Interface Adapters</text>
+</g>
+<g aria-label="Use Cases layer"><rect x="890" y="180" width="890" height="1060" rx="7" fill="#F3FAF7" stroke="#DEE5EC" stroke-width="1.5"/>
+<text x="910" y="220" class="layer-label" style="fill:#246E5E">Use Cases</text>
+</g>
+<g aria-label="Entities / strategies layer"><rect x="1820" y="180" width="540" height="1060" rx="7" fill="#FFFCF4" stroke="#DEE5EC" stroke-width="1.5"/>
+<text x="1840" y="220" class="layer-label" style="fill:#77530C">Entities / strategies</text>
+</g>
+<text x="1748" y="220" font-size="23" style="fill:#246E5E" text-anchor="end">All six ports belong here</text>
+<g id="uml-relationships">
+<path id="view-holds-controller" class="call" d="M404,350 H490"/>
+<path id="controller-holds-input-boundary" class="call" d="M830,350 H920"/>
+<path id="interactor-implements-input-boundary" class="implementation" d="M1450,535 V490 H1090 V445"/>
+<path id="interactor-holds-data-access-interface" class="call" d="M1600,535 V445"/>
+<path id="interactor-holds-strategy-factory" class="call" d="M1740,620 H1840"/>
+<path id="interactor-holds-output-boundary" class="call" d="M1370,675 H1260"/>
+<path id="presenter-implements-output-boundary" class="implementation" d="M830,675 H920"/>
+<path id="presenter-holds-view-model" class="call" d="M660,760 V850"/>
+<path id="view-model-holds-listener-interface" class="call" d="M660,1065 V1130"/>
+<path id="view-implements-listener" class="implementation" d="M120,445 V1180 H490"/>
+<path id="view-holds-view-model" class="call" d="M205,445 V1005 H490"/>
+<path id="interactor-holds-session-interface" class="support" d="M1410,795 V910 H1045 V1090"/>
+<path id="interactor-holds-holiday-interface" class="support" d="M1540,795 V960 H1325 V1090"/>
+<path id="interactor-holds-ai-interface" class="support" d="M1670,795 V1010 H1610 V1090"/>
+<path id="due-date-strategy-implements-comparator" class="implementation" d="M1955,1090 V975"/>
+<path id="workload-strategy-implements-comparator" class="implementation" d="M2215,1060 V975"/>
+</g>
+<g id="MonitoringView" aria-label="MonitoringView «Swing UI»">
+<rect class="node-outline" x="64" y="255" width="340" height="190" rx="5"/>
+<path d="M69,255 H399 Q404,255 404,260 V367 H64 V260 Q64,255 69,255 Z" fill="#F0F3F7"/>
+<text x="234.0" y="282" class="stereotype" text-anchor="middle">«Swing UI»</text>
+<text x="234.0" y="318" font-size="30" font-weight="700" text-anchor="middle">Monitoring</text>
+<text x="234.0" y="351" font-size="30" font-weight="700" text-anchor="middle">View</text>
+<path d="M64,367 H404" fill="none" stroke="#A5B5C4" stroke-width="1.5"/>
+<text x="82" y="398" font-size="24">+ stateChanged()</text>
+<rect x="64" y="255" width="340" height="190" rx="5" fill="none" stroke="#7B8FA2" stroke-width="2"/></g>
+<g id="MonitoringController" aria-label="MonitoringController «class»">
+<rect class="node-outline" x="490" y="255" width="340" height="190" rx="5"/>
+<path d="M495,255 H825 Q830,255 830,260 V367 H490 V260 Q490,255 495,255 Z" fill="#E4EEFC"/>
+<text x="660.0" y="282" class="stereotype" text-anchor="middle">«class»</text>
+<text x="660.0" y="318" font-size="30" font-weight="700" text-anchor="middle">Monitoring</text>
+<text x="660.0" y="351" font-size="30" font-weight="700" text-anchor="middle">Controller</text>
+<path d="M490,367 H830" fill="none" stroke="#A5B5C4" stroke-width="1.5"/>
+<text x="508" y="398" font-size="22">+ update(selection, ordering)</text>
+<text x="508" y="429" font-size="23">Creates InputData</text>
+<rect x="490" y="255" width="340" height="190" rx="5" fill="none" stroke="#7B8FA2" stroke-width="2"/></g>
+<g id="MonitoringInputBoundary" aria-label="MonitoringInputBoundary «interface»">
+<rect class="node-outline" x="920" y="255" width="340" height="190" rx="5"/>
+<path d="M925,255 H1255 Q1260,255 1260,260 V367 H920 V260 Q920,255 925,255 Z" fill="#DDF3ED"/>
+<text x="1090.0" y="282" class="stereotype" text-anchor="middle">«interface»</text>
+<text x="1090.0" y="318" font-size="30" font-weight="700" text-anchor="middle">Monitoring</text>
+<text x="1090.0" y="351" font-size="30" font-weight="700" text-anchor="middle">InputBoundary</text>
+<path d="M920,367 H1260" fill="none" stroke="#A5B5C4" stroke-width="1.5"/>
+<text x="938" y="398" font-size="24">+ execute(input)</text>
+<rect x="920" y="255" width="340" height="190" rx="5" fill="none" stroke="#7B8FA2" stroke-width="2"/></g>
+<g id="MonitoringDataAccessInterface" aria-label="MonitoringDataAccessInterface «interface»">
+<rect class="node-outline" x="1370" y="255" width="370" height="190" rx="5"/>
+<path d="M1375,255 H1735 Q1740,255 1740,260 V367 H1370 V260 Q1370,255 1375,255 Z" fill="#DDF3ED"/>
+<text x="1555.0" y="282" class="stereotype" text-anchor="middle">«interface»</text>
+<text x="1555.0" y="318" font-size="30" font-weight="700" text-anchor="middle">Monitoring</text>
+<text x="1555.0" y="351" font-size="30" font-weight="700" text-anchor="middle">DataAccessInterface</text>
+<path d="M1370,367 H1740" fill="none" stroke="#A5B5C4" stroke-width="1.5"/>
+<text x="1388" y="398" font-size="22">+ loadMonitoringData(userId)</text>
+<rect x="1370" y="255" width="370" height="190" rx="5" fill="none" stroke="#7B8FA2" stroke-width="2"/></g>
+<g id="MonitoringInteractor" aria-label="MonitoringInteractor «class»">
+<rect class="node-outline" x="1370" y="535" width="370" height="260" rx="5"/>
+<path d="M1375,535 H1735 Q1740,535 1740,540 V647 H1370 V540 Q1370,535 1375,535 Z" fill="#C8EBDD"/>
+<text x="1555.0" y="562" class="stereotype" text-anchor="middle">«class»</text>
+<text x="1555.0" y="598" font-size="30" font-weight="700" text-anchor="middle">Monitoring</text>
+<text x="1555.0" y="631" font-size="30" font-weight="700" text-anchor="middle">Interactor</text>
+<path d="M1370,647 H1740" fill="none" stroke="#A5B5C4" stroke-width="1.5"/>
+<text x="1388" y="678" font-size="25">+ execute(input)</text>
+<text x="1388" y="709" font-size="24">Select up to 3 → order</text>
+<text x="1388" y="740" font-size="23">Overdue rows stay first</text>
+<rect x="1370" y="535" width="370" height="260" rx="5" fill="none" stroke="#7B8FA2" stroke-width="2"/></g>
+<g id="MonitoringOutputBoundary" aria-label="MonitoringOutputBoundary «interface»">
+<rect class="node-outline" x="920" y="590" width="340" height="170" rx="5"/>
+<path d="M925,590 H1255 Q1260,590 1260,595 V702 H920 V595 Q920,590 925,590 Z" fill="#DDF3ED"/>
+<text x="1090.0" y="617" class="stereotype" text-anchor="middle">«interface»</text>
+<text x="1090.0" y="653" font-size="30" font-weight="700" text-anchor="middle">Monitoring</text>
+<text x="1090.0" y="686" font-size="30" font-weight="700" text-anchor="middle">OutputBoundary</text>
+<path d="M920,702 H1260" fill="none" stroke="#A5B5C4" stroke-width="1.5"/>
+<text x="938" y="733" font-size="22">+ prepareSuccessView(output)</text>
+<rect x="920" y="590" width="340" height="170" rx="5" fill="none" stroke="#7B8FA2" stroke-width="2"/></g>
+<g id="MonitoringPresenter" aria-label="MonitoringPresenter «class»">
+<rect class="node-outline" x="490" y="590" width="340" height="170" rx="5"/>
+<path d="M495,590 H825 Q830,590 830,595 V702 H490 V595 Q490,590 495,590 Z" fill="#E4EEFC"/>
+<text x="660.0" y="617" class="stereotype" text-anchor="middle">«class»</text>
+<text x="660.0" y="653" font-size="30" font-weight="700" text-anchor="middle">Monitoring</text>
+<text x="660.0" y="686" font-size="30" font-weight="700" text-anchor="middle">Presenter</text>
+<path d="M490,702 H830" fill="none" stroke="#A5B5C4" stroke-width="1.5"/>
+<text x="508" y="733" font-size="22">+ prepareSuccessView(output)</text>
+<rect x="490" y="590" width="340" height="170" rx="5" fill="none" stroke="#7B8FA2" stroke-width="2"/></g>
+<g id="MonitoringViewModel" aria-label="MonitoringViewModel «class»">
+<rect class="node-outline" x="490" y="850" width="340" height="215" rx="5"/>
+<path d="M495,850 H825 Q830,850 830,855 V962 H490 V855 Q490,850 495,850 Z" fill="#E4EEFC"/>
+<text x="660.0" y="877" class="stereotype" text-anchor="middle">«class»</text>
+<text x="660.0" y="913" font-size="30" font-weight="700" text-anchor="middle">Monitoring</text>
+<text x="660.0" y="946" font-size="30" font-weight="700" text-anchor="middle">ViewModel</text>
+<path d="M490,962 H830" fill="none" stroke="#A5B5C4" stroke-width="1.5"/>
+<text x="508" y="993" font-size="24">+ setState(state)</text>
+<text x="508" y="1024" font-size="24">+ notifyStateChanged()</text>
+<text x="508" y="1055" font-size="24">+ getState()</text>
+<rect x="490" y="850" width="340" height="215" rx="5" fill="none" stroke="#7B8FA2" stroke-width="2"/></g>
+<g id="ViewModelListener" aria-label="ViewModelListener «interface»">
+<rect class="node-outline" x="490" y="1130" width="340" height="100" rx="5"/>
+<path d="M495,1130 H825 Q830,1130 830,1135 V1230 H490 V1135 Q490,1130 495,1130 Z" fill="#E4EEFC"/>
+<text x="660.0" y="1157" class="stereotype" text-anchor="middle">«interface»</text>
+<text x="660.0" y="1193" font-size="27" font-weight="700" text-anchor="middle">ViewModelListener</text>
+<rect x="490" y="1130" width="340" height="100" rx="5" fill="none" stroke="#7B8FA2" stroke-width="2"/></g>
+<text x="660" y="1220" font-size="22" text-anchor="middle">+ stateChanged()</text>
+<g id="SessionManagerBoundary" aria-label="SessionManagerBoundary «interface»">
+<rect class="node-outline" x="920" y="1090" width="250" height="140" rx="5"/>
+<path d="M925,1090 H1165 Q1170,1090 1170,1095 V1230 H920 V1095 Q920,1090 925,1090 Z" fill="#DDF3ED"/>
+<text x="1045.0" y="1117" class="stereotype" text-anchor="middle">«interface»</text>
+<text x="1045.0" y="1153" font-size="27" font-weight="700" text-anchor="middle">SessionManager</text>
+<text x="1045.0" y="1186" font-size="27" font-weight="700" text-anchor="middle">Boundary</text>
+<rect x="920" y="1090" width="250" height="140" rx="5" fill="none" stroke="#7B8FA2" stroke-width="2"/></g>
+<g id="HolidayLookupBoundary" aria-label="HolidayLookupBoundary «interface»">
+<rect class="node-outline" x="1200" y="1090" width="250" height="140" rx="5"/>
+<path d="M1205,1090 H1445 Q1450,1090 1450,1095 V1230 H1200 V1095 Q1200,1090 1205,1090 Z" fill="#DDF3ED"/>
+<text x="1325.0" y="1117" class="stereotype" text-anchor="middle">«interface»</text>
+<text x="1325.0" y="1153" font-size="27" font-weight="700" text-anchor="middle">HolidayLookup</text>
+<text x="1325.0" y="1186" font-size="27" font-weight="700" text-anchor="middle">Boundary</text>
+<rect x="1200" y="1090" width="250" height="140" rx="5" fill="none" stroke="#7B8FA2" stroke-width="2"/></g>
+<g id="AiCommentApiBoundary" aria-label="AiCommentApiBoundary «interface»">
+<rect class="node-outline" x="1480" y="1090" width="260" height="140" rx="5"/>
+<path d="M1485,1090 H1735 Q1740,1090 1740,1095 V1230 H1480 V1095 Q1480,1090 1485,1090 Z" fill="#DDF3ED"/>
+<text x="1610.0" y="1117" class="stereotype" text-anchor="middle">«interface»</text>
+<text x="1610.0" y="1153" font-size="27" font-weight="700" text-anchor="middle">AiCommentApi</text>
+<text x="1610.0" y="1186" font-size="27" font-weight="700" text-anchor="middle">Boundary</text>
+<rect x="1480" y="1090" width="260" height="140" rx="5" fill="none" stroke="#7B8FA2" stroke-width="2"/></g>
+<g id="StudentTaskSortingStrategyFactory" aria-label="StudentTaskSortingStrategyFactory «class»">
+<rect class="node-outline" x="1840" y="535" width="490" height="190" rx="5"/>
+<path d="M1845,535 H2325 Q2330,535 2330,540 V647 H1840 V540 Q1840,535 1845,535 Z" fill="#FFF1C9"/>
+<text x="2085.0" y="562" class="stereotype" text-anchor="middle">«class»</text>
+<text x="2085.0" y="598" font-size="30" font-weight="700" text-anchor="middle">StudentTask</text>
+<text x="2085.0" y="631" font-size="30" font-weight="700" text-anchor="middle">SortingStrategyFactory</text>
+<path d="M1840,647 H2330" fill="none" stroke="#A5B5C4" stroke-width="1.5"/>
+<text x="1858" y="678" font-size="25">+ createStrategy(choice)</text>
+<text x="1858" y="709" font-size="25">: Comparator&lt;StudentTask&gt;</text>
+<rect x="1840" y="535" width="490" height="190" rx="5" fill="none" stroke="#7B8FA2" stroke-width="2"/></g>
+<g id="Comparator" aria-label="Comparator «interface · java.util»">
+<rect class="node-outline" x="1840" y="850" width="490" height="125" rx="5"/>
+<path d="M1845,850 H2325 Q2330,850 2330,855 V933 H1840 V855 Q1840,850 1845,850 Z" fill="#FFF1C9"/>
+<text x="2085.0" y="877" class="stereotype" text-anchor="middle">«interface · java.util»</text>
+<text x="2085.0" y="913" font-size="29" font-weight="700" text-anchor="middle">Comparator&lt;StudentTask&gt;</text>
+<path d="M1840,933 H2330" fill="none" stroke="#A5B5C4" stroke-width="1.5"/>
+<text x="1858" y="964" font-size="24">+ compare(first, second)</text>
+<rect x="1840" y="850" width="490" height="125" rx="5" fill="none" stroke="#7B8FA2" stroke-width="2"/></g>
+<g id="SortingByDueDateStrategy" aria-label="SortingByDueDateStrategy «class»">
+<rect class="node-outline" x="1840" y="1090" width="230" height="140" rx="5"/>
+<path d="M1845,1090 H2065 Q2070,1090 2070,1095 V1230 H1840 V1095 Q1840,1090 1845,1090 Z" fill="#FFF1C9"/>
+<text x="1955.0" y="1117" class="stereotype" text-anchor="middle">«class»</text>
+<text x="1955.0" y="1153" font-size="24" font-weight="700" text-anchor="middle">SortingByDueDate</text>
+<text x="1955.0" y="1186" font-size="24" font-weight="700" text-anchor="middle">Strategy</text>
+<rect x="1840" y="1090" width="230" height="140" rx="5" fill="none" stroke="#7B8FA2" stroke-width="2"/></g>
+<g id="SortingBySuggestedHoursToWorkPerDayStrategy" aria-label="SortingBySuggestedHoursToWorkPerDayStrategy «class»">
+<rect class="node-outline" x="2100" y="1060" width="230" height="170" rx="5"/>
+<path d="M2105,1060 H2325 Q2330,1060 2330,1065 V1230 H2100 V1065 Q2100,1060 2105,1060 Z" fill="#FFE1A1"/>
+<text x="2215.0" y="1087" class="stereotype" text-anchor="middle">«class»</text>
+<text x="2215.0" y="1120" font-size="22" font-weight="700" text-anchor="middle">SortingBySuggested</text>
+<text x="2215.0" y="1153" font-size="22" font-weight="700" text-anchor="middle">HoursToWorkPerDay</text>
+<text x="2215.0" y="1186" font-size="22" font-weight="700" text-anchor="middle">Strategy</text>
+<rect x="2100" y="1060" width="230" height="170" rx="5" fill="none" stroke="#7B8FA2" stroke-width="2"/></g>
+<text x="2090" y="810" font-size="26" font-weight="700" text-anchor="middle">Interchangeable algorithms</text>
+<text x="2090" y="767" font-size="24" style="fill:#77530C" text-anchor="middle">Factory returns a local comparator</text>
+<g class="step" aria-label="Step 1"><circle cx="447" cy="350" r="22"/><text x="447" y="350">1</text></g>
+<g class="step" aria-label="Step 2"><circle cx="875" cy="350" r="22"/><text x="875" y="350">2</text></g>
+<g class="step" aria-label="Step 3"><circle cx="1600" cy="490" r="22"/><text x="1600" y="490">3</text></g>
+<g class="step" aria-label="Step 4"><circle cx="1790" cy="620" r="22"/><text x="1790" y="620">4</text></g>
+<g class="step" aria-label="Step 5"><circle cx="1315" cy="675" r="22"/><text x="1315" y="675">5</text></g>
+<g class="step" aria-label="Step 6"><circle cx="660" cy="805" r="22"/><text x="660" y="805">6</text></g>
+<g class="step" aria-label="Step 7"><circle cx="660" cy="1097" r="22"/><text x="660" y="1097">7</text></g>
+<g class="step" aria-label="Step 8"><circle cx="395" cy="1005" r="22"/><text x="395" y="1005">8</text></g>
+<text x="225" y="949" font-size="24" style="fill:#1655BE">Read new State</text>
+<text x="225" y="981" font-size="24" style="fill:#1655BE">and redraw</text>
+<g id="legend">
+<path d="M66,1280 H141" class="call"/>
+<text x="155" y="1288" font-size="23">Held reference / call</text>
+<path d="M454,1280 H539" class="implementation"/>
+<text x="552" y="1288" font-size="23">Implements</text>
+<g class="step" aria-label="Step 1"><circle cx="800" cy="1280" r="22"/><text x="800" y="1280">1</text></g>
+<text x="836" y="1288" font-size="23">Numbered success path</text>
+<text x="2340" y="1288" font-size="27" font-weight="700" text-anchor="end">UPDATE redraws the existing view</text>
+<text x="64" y="1330" font-size="22" style="fill:#4D6074">Selected / inherited members shown. Input = MonitoringInputData; output = MonitoringOutputData. Supporting implementations omitted.</text>
+</g>
+</svg>
