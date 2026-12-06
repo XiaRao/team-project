@@ -1,12 +1,12 @@
 package integration_tests.controller_interactor;
 import app.AppBuilder;
 import entity.*;
-import frameworks_drivers.persistence.*;
+import frameworksdrivers.persistence.*;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.io.TempDir;
 import support.OutputRecorder;
-import use_case.common.StorageFailure;
-import use_case.sign_up.*;
+import usecase.common.StorageFailure;
+import usecase.signup.*;
 import java.lang.reflect.*;
 import java.nio.file.Path;
 import java.sql.*;

@@ -1,15 +1,15 @@
 package integration_tests.controller_interactor;
 
 import entity.*;
-import frameworks_drivers.persistence.SqliteHolidayCache;
-import interface_adapter.ViewModelManager;
-import interface_adapter.monitoring.MonitoringState;
+import frameworksdrivers.persistence.SqliteHolidayCache;
+import interfaceadapter.ViewModelManager;
+import interfaceadapter.monitoring.MonitoringState;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.*;
 import support.MutableClock;
-import use_case.common.ApiFailure;
-import use_case.holiday.HolidayStatus;
+import usecase.common.ApiFailure;
+import usecase.holiday.HolidayStatus;
 
 import java.time.LocalDate;
 import java.util.*;

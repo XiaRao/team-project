@@ -29,10 +29,10 @@ public class SortingByDifficultyLevel implements Comparator<StudentTask> {
   /**
    * Compares two tasks by difficulty, then deadline, then title.
    *
-   * @param first the nonnull first task to compare
+   * @param first  the nonnull first task to compare
    * @param second the nonnull second task to compare
    * @return a negative value if first comes before second, a positive value
-   *         if first comes after second, or zero if all sorting keys are equal
+   *     if first comes after second, or zero if all sorting keys are equal
    * @throws NullPointerException if either task is null
    */
   @Override

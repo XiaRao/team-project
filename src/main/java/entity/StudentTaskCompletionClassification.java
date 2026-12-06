@@ -13,7 +13,8 @@ import java.util.List;
  * progress do not automatically move tasks between groups. The groups contain
  * references to the original task objects rather than copies of those objects.
  */
-public class StudentTaskCompletionClassification extends Classification<StudentTask, TaskCompletion> {
+public class StudentTaskCompletionClassification
+    extends Classification<StudentTask, TaskCompletion> {
   /**
    * Classifies the supplied tasks while preserving their relative order within
    * each group. The supplied list is not modified.
@@ -25,7 +26,7 @@ public class StudentTaskCompletionClassification extends Classification<StudentT
    * @param tasks the nonnull list of nonnull tasks to classify
    * @throws NullPointerException if tasks is null or contains a null task
    */
-  public StudentTaskCompletionClassification(List<StudentTask> tasks){
+  public StudentTaskCompletionClassification(List<StudentTask> tasks) {
     // Initialize an empty group for every TaskCompletion value.
     super(TaskCompletion.class);
 

@@ -1,20 +1,21 @@
 package entity;
 
+/** Base entity containing identifiers shared by tasks. */
 public abstract class Task {
-    private final int uniqueTaskId;
-    private final int uniqueUserId;
+  private final int uniqueTaskId;
+  private final int uniqueUserId;
 
-    Task(int uniqueTaskId, int uniqueUserId) {
-        this.uniqueTaskId = uniqueTaskId;
-        this.uniqueUserId = uniqueUserId;
-    }
+  Task(int uniqueTaskId, int uniqueUserId) {
+    this.uniqueTaskId = uniqueTaskId;
+    this.uniqueUserId = uniqueUserId;
+  }
 
-    public int getUniqueTaskId() {
-        return uniqueTaskId;
-    }
+  public int getUniqueTaskId() {
+    return uniqueTaskId;
+  }
 
-    public int getUniqueUserId() {
-        return uniqueUserId;
-    }
+  public int getUniqueUserId() {
+    return uniqueUserId;
+  }
 
 }

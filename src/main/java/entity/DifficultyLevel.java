@@ -1,5 +1,6 @@
 package entity;
 
+/** Represents the three supported task difficulty levels. */
 public enum DifficultyLevel {
 
   DIFFICULT("Difficult"),

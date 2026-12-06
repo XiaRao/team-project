@@ -20,17 +20,17 @@ public class SortingByDueDateStrategy implements Comparator<StudentTask> {
    * <p>Package access allows the entity factory and other entity comparators
    * to construct this comparator.
    */
-  SortingByDueDateStrategy(){
+  SortingByDueDateStrategy() {
   }
 
   /**
    * Compares two tasks by deadline, then by case-insensitive task title.
    *
-   * @param first the nonnull first task to compare
+   * @param first  the nonnull first task to compare
    * @param second the nonnull second task to compare
    * @return a negative value if first comes before second, a positive value
-   *         if first comes after second, or zero if their deadlines and
-   *         case-insensitive titles are equal
+   *     if first comes after second, or zero if their deadlines and
+   *     case-insensitive titles are equal
    * @throws NullPointerException if either task is null
    */
   @Override

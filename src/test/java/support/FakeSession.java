@@ -1,7 +1,7 @@
 package support;
 
-import use_case.session.NotAuthenticated;
-import use_case.session.SessionManagerBoundary;
+import usecase.session.NotAuthenticated;
+import usecase.session.SessionManagerBoundary;
 
 /** In-memory session double; interactor tests do not depend on Interface Adapters. */
 public final class FakeSession implements SessionManagerBoundary {
