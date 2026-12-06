@@ -118,7 +118,7 @@ Group 03 - BA2200
 - For local storage failures:
   - For storage retrievals, display an error message "WARNING: Local-storage failure. Unable to properly display information." All the views would be displayed as they were before the local storage retrievals happened.
   - For storage writes, display an error message "WARNING: Local-storage failure. Unable to properly save information." All the views would be displayed as they were before the local storage writes happened.
-  - Failed local-storage writes must leave stored data, committed in-memory state (including ID counters), and views unchanged, except for the required warning. Use SQL transactions and publish in-memory changes only after a successful commit. Use a minimal Memento and follow SOLID and Clean Architecture.
+  - Failed local-storage writes must leave stored data, committed in-memory state (including ID counters), and views unchanged, except for the required warning. 
 - Holiday caching would persist across application restarts.
 - For holiday data, "subsequent runs will not repeat requests" only applies to the same data already requested.  When a task requires holiday information for a country or year that has not been cached, new holiday data would be requested.
 
