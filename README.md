@@ -513,6 +513,12 @@ Nager.Holidays
 - It checks whether academic task deadlines fall on public holidays and displays holiday warnings beside affected tasks in the Monitoring View. 
 - The API results are cached to avoid repeated requests.
 
+**API Name:**
+Google Gemini
+
+**How it is used in the program:**
+- The program uses the Google Gemini API to retrieve AI comments for the monitoring view.
+
 ---
 
 ## User Manual
