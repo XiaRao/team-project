@@ -515,12 +515,6 @@ Nager.Holidays
 
 ---
 
-## Implementation decisions
-- The UI will be implemented using Java Swing.
-- The database will be implemented with SQL.
-
----
-
 ## User Manual
 
 ### Main UI flow chart
@@ -556,7 +550,8 @@ graph TD
 
 ---
 
-## Implementation Decisions
+## Implementation decisions
+- The UI will be implemented using Java Swing.
 - Use a local SQLite database through JDBC behind small repository interfaces in the Use Case layer. Save related changes transactionally and publish in-memory changes only after a successful SQL database transaction commit.
 - Use small repository interfaces in the Use Case layer, implemented with SQLite/JDBC in the Frameworks and Drivers layer. Save each operation's related data and counters in a single SQL transaction, use existing Entity Mementos to restore counter state on failure, and publish in-memory changes only after the SQL transaction commits successfully.
 - Use one Gemini API adapter behind a dedicated Use Case interface. Configure credentials and the model through environment variables, inject the Markdown prompt template, and handle AI failures with the required error message.
