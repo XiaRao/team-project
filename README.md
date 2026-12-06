@@ -501,6 +501,7 @@ As a student, I want to be able to have a suggested prioritization of today's ta
 
 ## API Usage
 
+### API for holidays
 **API Name:** 
 Nager.Holidays
 
@@ -513,11 +514,12 @@ Nager.Holidays
 - It checks whether academic task deadlines fall on public holidays and displays holiday warnings beside affected tasks in the Monitoring View. 
 - The API results are cached to avoid repeated requests.
 
+### API for AI comments
 **API Name:**
 Google Gemini
 
 **How it is used in the program:**
-- The program uses the Google Gemini API to retrieve AI comments for the monitoring view.
+- The program uses the Google Gemini API to retrieve AI comments for the tasks listed in the monitoring view.
 
 ---
 
