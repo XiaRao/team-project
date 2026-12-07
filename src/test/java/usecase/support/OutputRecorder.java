@@ -1,4 +1,4 @@
-package support;
+package usecase.support;
 import usecase.common.*;
 import usecase.login.*;
 import usecase.signup.*;

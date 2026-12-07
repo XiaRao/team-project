@@ -1,4 +1,4 @@
-package support;
+package usecase.support;
 import entity.*;
 import usecase.common.StorageFailure;
 import usecase.login.*;

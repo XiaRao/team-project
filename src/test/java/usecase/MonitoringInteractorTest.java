@@ -3,56 +3,36 @@ import entity.*;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.*;
-import support.*;
+import usecase.support.*;
+import static usecase.support.InteractorTestData.*;
 import usecase.common.StorageFailure;
-import usecase.common.ApiFailure;
 import usecase.holiday.*;
 import usecase.monitoring.*;
 import java.time.*;
 import java.util.*;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 import static org.junit.jupiter.api.Assertions.*;
 class MonitoringInteractorTest {
     FakeUsers users; StudentTaskUser owner; FakeSession session; OutputRecorder output;
     Clock clock;
-    LocalDate today; List<LocalDate> requestedDates; String prompt; AtomicInteger aiCalls;
+    LocalDate today; FakeHolidayLookup holidays; FakeAiCommentApi ai;
     @BeforeEach void setup() {
-        today = LocalDate.now(); users = new FakeUsers(); session = new FakeSession(); output = new OutputRecorder(); aiCalls = new AtomicInteger();
+        today = LocalDate.now(); users = new FakeUsers(); session = new FakeSession(); output = new OutputRecorder(); holidays = new FakeHolidayLookup(); ai = new FakeAiCommentApi();
         clock = Clock.fixed(today.atStartOfDay(ZoneId.systemDefault()).toInstant(), ZoneId.systemDefault());
         owner = new StudentUserFactory().createStudentUser("student", "", Country.CA); users.accounts.put(1, owner); session.setCurrentUserUniqueId(1);
     }
-    StudentTask task(String title, int days, double hours, int progress, DifficultyLevel difficulty) {
-        StudentTask task = owner.studentTaskFactory.createStudentTask(title, title + " description", today.plusDays(days), hours, (byte) progress, difficulty);
-        owner.addTask(task); return task;
-    }
-    MonitoringInteractor interactor(HolidayLookupBoundary holidays, AiCommentApiBoundary ai) {
+    MonitoringInteractor interactor() {
         return new MonitoringInteractor(users, session, new StudentTaskSortingStrategyFactory(), holidays, ai,
                 new MonitoringPromptBuilder("Select {{selection}}, order {{ordering}}, {{today}}\n{{tasks}}"), clock, output);
-    }
-    MonitoringInteractor interactor() {
-        return interactor((country, dates) -> {
-            assertEquals(Country.CA, country); requestedDates = new ArrayList<>(dates);
-            Map<LocalDate, HolidayStatus> statuses = new HashMap<>(); dates.forEach(date -> statuses.put(date, HolidayStatus.NOT_HOLIDAY));
-            return new HolidayLookupResult(statuses, false);
-        }, text -> { aiCalls.incrementAndGet(); prompt = text; return "Comment"; });
     }
     void execute(MonitoringInteractor interactor, SortingStrategy selection, SortingStrategy ordering) {
         int previousSuccesses = output.successes;
         interactor.execute(new MonitoringInputData(selection, ordering, MonitoringInputData.Intent.OPEN));
         assertNull(output.error); assertNull(output.storage); assertNotNull(output.monitoring);
         assertEquals(previousSuccesses + 1, output.successes);
-    }
-    void sample() {
-        task("Overdue later", 0, 1, 0, DifficultyLevel.EASY);
-        task("Overdue earlier", -1, 99, 0, DifficultyLevel.DIFFICULT);
-        task("Completed overdue", -2, 1, 100, DifficultyLevel.EASY);
-        task("A", 1, 1, 0, DifficultyLevel.EASY);
-        task("B", 2, 8, 0, DifficultyLevel.AVERAGE);
-        task("C", 3, 12, 0, DifficultyLevel.DIFFICULT);
-        task("D", 4, 3, 0, DifficultyLevel.DIFFICULT);
-        task("E", 5, 40, 0, DifficultyLevel.EASY);
-        task("Completed upcoming", 1, 100, 100, DifficultyLevel.DIFFICULT);
+        assertEquals(0, output.failures);
+        assertEquals(0, output.storageFailures);
+        assertEquals(0, users.writes);
     }
     @ParameterizedTest @CsvSource({
         "BY_DUE_DATE, BY_DUE_DATE, A B C",
@@ -65,26 +45,27 @@ class MonitoringInteractorTest {
         "BY_SUGGESTED_HOURS_TO_WORK_PER_DAY, BY_DIFFICULTY_LEVEL, B A E",
         "BY_SUGGESTED_HOURS_TO_WORK_PER_DAY, BY_SUGGESTED_HOURS_TO_WORK_PER_DAY, A E B"})
     void selectionAndOrderingAreIndependentAndAlwaysFollowAllOverdueRows(SortingStrategy selection, SortingStrategy ordering, String expected) {
-        sample(); execute(interactor(), selection, ordering);
+        sample(owner, today); execute(interactor(), selection, ordering);
         List<String> titles = output.monitoring.rows.stream().map(row -> row.task.title).collect(Collectors.toList());
         assertEquals(List.of("Overdue earlier", "Overdue later"), titles.subList(0,2));
-        assertEquals(Arrays.asList(expected.split(" ")), titles.subList(2,5)); assertEquals(1, aiCalls.get());
-        assertEquals(5, requestedDates.size()); assertEquals(today.minusDays(1), requestedDates.get(0));
+        assertEquals(Arrays.asList(expected.split(" ")), titles.subList(2,5)); assertEquals(1, ai.calls);
+        assertEquals(Country.CA, holidays.requestedCountry);
+        assertEquals(5, holidays.requestedDates.size()); assertEquals(today.minusDays(1), holidays.requestedDates.get(0));
         int previous = -1;
-        for (String title : titles) { int index = prompt.indexOf("Title: " + title + ";"); assertTrue(index > previous); previous = index; }
-        assertFalse(prompt.contains("Completed")); assertEquals(9, owner.getTasks().size());
+        for (String title : titles) { int index = ai.prompt.indexOf("Title: " + title + ";"); assertTrue(index > previous); previous = index; }
+        assertFalse(ai.prompt.contains("Completed")); assertEquals(9, owner.getTasks().size());
         assertEquals(selection, output.monitoring.selection);
         assertEquals(ordering, output.monitoring.ordering);
         assertEquals(MonitoringInputData.Intent.OPEN, output.monitoring.intent);
         assertEquals("Comment", output.monitoring.comment);
-        assertTrue(prompt.contains(selection.getDisplayName()));
-        assertTrue(prompt.contains(ordering.getDisplayName()));
-        assertTrue(prompt.contains(today.toString()));
+        assertTrue(ai.prompt.contains(selection.getDisplayName()));
+        assertTrue(ai.prompt.contains(ordering.getDisplayName()));
+        assertTrue(ai.prompt.contains(today.toString()));
     }
     @ParameterizedTest @EnumSource(SortingStrategy.class)
     void workloadLabelsAndOneDecimalRoundingApplyInEveryMode(SortingStrategy strategy) {
-        task("Overdue", 0, 10, 0, DifficultyLevel.EASY); task("Urgent", 1, 10, 0, DifficultyLevel.EASY);
-        task("Half up", 3, 2.5, 0, DifficultyLevel.EASY); task("Trailing zero", 4, 12, 50, DifficultyLevel.EASY);
+        task(owner, today, "Overdue", 0, 10, 0, DifficultyLevel.EASY); task(owner, today, "Urgent", 1, 10, 0, DifficultyLevel.EASY);
+        task(owner, today, "Half up", 3, 2.5, 0, DifficultyLevel.EASY); task(owner, today, "Trailing zero", 4, 12, 50, DifficultyLevel.EASY);
         execute(interactor(), strategy, strategy);
         Map<String, MonitoringTaskData> rows = output.monitoring.rows.stream()
                 .collect(Collectors.toMap(row -> row.task.title, row -> row));
@@ -96,7 +77,7 @@ class MonitoringInteractorTest {
         assertEquals("2.0", rows.get("Trailing zero").suggestedHours.toPlainString());
     }
     @Test void rankingUsesExactValuesEvenWhenDisplayedValuesMatch() {
-        task("A lower", 2, 1.21, 0, DifficultyLevel.EASY); task("Z higher", 2, 1.24, 0, DifficultyLevel.EASY);
+        task(owner, today, "A lower", 2, 1.21, 0, DifficultyLevel.EASY); task(owner, today, "Z higher", 2, 1.24, 0, DifficultyLevel.EASY);
         execute(interactor(), SortingStrategy.BY_SUGGESTED_HOURS_TO_WORK_PER_DAY, SortingStrategy.BY_SUGGESTED_HOURS_TO_WORK_PER_DAY);
         assertEquals("Z higher", output.monitoring.rows.get(0).task.title);
         assertEquals("1.2", output.monitoring.rows.get(0).suggestedHours.toPlainString());
@@ -104,145 +85,165 @@ class MonitoringInteractorTest {
     }
     @ParameterizedTest @EnumSource(SortingStrategy.class)
     void caseInsensitiveTitlesBreakBothSelectionAndOrderingTies(SortingStrategy strategy) {
-        for (String title : List.of("Zebra", "beta", "Alpha", "gamma")) task(title, 3, 1, 0, DifficultyLevel.AVERAGE);
+        for (String title : List.of("Zebra", "beta", "Alpha", "gamma")) task(owner, today, title, 3, 1, 0, DifficultyLevel.AVERAGE);
         execute(interactor(), strategy, strategy);
         assertEquals(List.of("Alpha", "beta", "gamma"), output.monitoring.rows.stream().map(row -> row.task.title).collect(Collectors.toList()));
     }
     @Test void onlyOverdueResultsStillGenerateAi() {
-        task("Overdue", 0, 1, 0, DifficultyLevel.EASY); MonitoringInteractor interactor = interactor();
+        task(owner, today, "Overdue", 0, 1, 0, DifficultyLevel.EASY); MonitoringInteractor interactor = interactor();
         execute(interactor, SortingStrategy.BY_DUE_DATE, SortingStrategy.BY_DUE_DATE); assertEquals(1, output.monitoring.rows.size());
-        assertEquals(1, aiCalls.get());
-        assertTrue(prompt.contains("Title: Overdue;"));
+        assertEquals(1, ai.calls);
+        assertTrue(ai.prompt.contains("Title: Overdue;"));
     }
     @ParameterizedTest @ValueSource(booleans = {false, true})
     void emptyAndFullyCompletedAccountsStillGenerateAi(boolean completed) {
         if (completed) {
-            task("Completed overdue", 0, 1, 100, DifficultyLevel.EASY);
-            task("Completed upcoming", 2, 1, 100, DifficultyLevel.EASY);
+            task(owner, today, "Completed overdue", 0, 1, 100, DifficultyLevel.EASY);
+            task(owner, today, "Completed upcoming", 2, 1, 100, DifficultyLevel.EASY);
         }
         execute(interactor(), SortingStrategy.BY_DUE_DATE, SortingStrategy.BY_DUE_DATE);
         assertTrue(output.monitoring.rows.isEmpty());
-        assertTrue(requestedDates.isEmpty());
-        assertEquals(1, aiCalls.get());
-        assertTrue(prompt.contains("No incomplete tasks"));
+        assertTrue(holidays.requestedDates.isEmpty());
+        assertEquals(1, ai.calls);
+        assertTrue(ai.prompt.contains("No incomplete tasks"));
     }
     @Test void repeatedExecutionRetrievesLatestDataAndRetainsNoExecutionInput() {
-        StudentTask task = task("Task", 2, 1, 0, DifficultyLevel.EASY); MonitoringInteractor interactor = interactor();
+        StudentTask task = task(owner, today, "Task", 2, 1, 0, DifficultyLevel.EASY); MonitoringInteractor interactor = interactor();
         execute(interactor, SortingStrategy.BY_DUE_DATE, SortingStrategy.BY_DUE_DATE);
         task.setCompletionProgress((byte) 100);
         interactor.execute(new MonitoringInputData(SortingStrategy.BY_DIFFICULTY_LEVEL, SortingStrategy.BY_DUE_DATE, MonitoringInputData.Intent.UPDATE));
         assertTrue(output.monitoring.rows.isEmpty()); assertEquals(MonitoringInputData.Intent.UPDATE, output.monitoring.intent); assertEquals(2, users.reads);
     }
-    @Test void holidayApiFailureLeavesUnknownStatusAndStillCallsAiEveryTime() {
-        task("Task", 1, 1, 0, DifficultyLevel.EASY); FakeHolidayCache cache = new FakeHolidayCache();
-        HolidayLookupService service = new HolidayLookupService(cache, (country, year) -> { throw new ApiFailure("unavailable"); });
-        MonitoringInteractor interactor = interactor(service, text -> { aiCalls.incrementAndGet(); assertTrue(text.contains("UNKNOWN")); return "OK"; });
+    @Test void unavailableHolidayDataLeavesUnknownStatusAndStillCallsAiEveryTime() {
+        StudentTask task = task(owner, today, "Task", 1, 1, 0, DifficultyLevel.EASY);
+        holidays.unavailable = true;
+        holidays.statuses.put(task.getDeadline(), HolidayStatus.UNKNOWN);
+        MonitoringInteractor interactor = interactor();
         execute(interactor, SortingStrategy.BY_DUE_DATE, SortingStrategy.BY_DUE_DATE);
         execute(interactor, SortingStrategy.BY_DUE_DATE, SortingStrategy.BY_DUE_DATE);
-        assertTrue(output.monitoring.holidayDataUnavailable); assertEquals(HolidayStatus.UNKNOWN, output.monitoring.rows.get(0).holidayStatus);
-        assertEquals(2, aiCalls.get()); assertTrue(cache.entries.isEmpty());
+        assertTrue(output.monitoring.holidayDataUnavailable);
+        assertEquals(HolidayStatus.UNKNOWN, output.monitoring.rows.get(0).holidayStatus);
+        assertTrue(ai.prompt.contains("UNKNOWN"));
+        assertEquals(2, ai.calls);
+        assertEquals(2, holidays.calls);
+        assertEquals(0, users.writes);
     }
     @Test void aiFailureHasExactMessageAndDoesNotSuppressTasks() {
-        task("Task", 1, 1, 0, DifficultyLevel.EASY);
-        MonitoringInteractor interactor = interactor((country, dates) -> new HolidayLookupResult(Map.of(today.plusDays(1), HolidayStatus.HOLIDAY), false),
-                text -> { throw new ApiFailure("failure"); });
-        execute(interactor, SortingStrategy.BY_DUE_DATE, SortingStrategy.BY_DUE_DATE);
-        assertEquals("Error: Could not retrieve comments from AI.", output.monitoring.comment); assertEquals(1, output.monitoring.rows.size());
+        task(owner, today, "Task", 1, 1, 0, DifficultyLevel.EASY);
+        holidays.statuses.put(today.plusDays(1), HolidayStatus.HOLIDAY);
+        ai.fail = true;
+        execute(interactor(), SortingStrategy.BY_DUE_DATE, SortingStrategy.BY_DUE_DATE);
+        assertEquals("Error: Could not retrieve comments from AI.", output.monitoring.comment);
+        assertEquals(1, output.monitoring.rows.size());
+        assertEquals(HolidayStatus.HOLIDAY, output.monitoring.rows.get(0).holidayStatus);
+        assertEquals(1, ai.calls);
     }
     @ParameterizedTest @NullAndEmptySource @ValueSource(strings = {" ", "\n\t"})
     void blankOrNullAiResponseAlsoUsesExactErrorMessage(String response) {
-        execute(interactor((country, dates) -> new HolidayLookupResult(Map.of(), false), text -> response), SortingStrategy.BY_DUE_DATE, SortingStrategy.BY_DUE_DATE);
+        ai.response = response;
+        execute(interactor(), SortingStrategy.BY_DUE_DATE, SortingStrategy.BY_DUE_DATE);
         assertEquals("Error: Could not retrieve comments from AI.", output.monitoring.comment);
+        assertEquals(1, ai.calls);
     }
     @Test void accountReadFailureAbortsBeforeHolidayAndAi() {
         users.failRead = true;
-        interactor((country, dates) -> { fail("Holiday lookup must not run"); return null; }, text -> { fail("AI must not run"); return null; })
-                .execute(new MonitoringInputData(SortingStrategy.BY_DUE_DATE, SortingStrategy.BY_DUE_DATE, MonitoringInputData.Intent.OPEN));
-        assertEquals(StorageFailure.Operation.READ, output.storage.operation); assertEquals(0, output.successes);
-    }
-    @Test void holidayCacheWriteFailureAbortsPublicationAndAi() {
-        task("Task", 1, 1, 0, DifficultyLevel.EASY); FakeHolidayCache cache = new FakeHolidayCache(); cache.failWrite = true;
-        interactor(new HolidayLookupService(cache, (country, year) -> Set.of()), text -> { fail("AI must not run"); return null; })
-                .execute(new MonitoringInputData(SortingStrategy.BY_DUE_DATE, SortingStrategy.BY_DUE_DATE, MonitoringInputData.Intent.OPEN));
-        assertEquals(StorageFailure.Operation.WRITE, output.storage.operation); assertEquals(0, output.successes); assertTrue(cache.entries.isEmpty());
-    }
-    @Test void holidayCacheReadFailureAbortsPublicationAndAi() {
-        task("Task", 1, 1, 0, DifficultyLevel.EASY);
-        FakeHolidayCache cache = new FakeHolidayCache();
-        cache.failRead = true;
-        HolidayLookupService service = new HolidayLookupService(cache, (country, year) -> {
-            fail("The holiday API must not run after a cache read failure");
-            return Set.of();
-        });
-        interactor(service, text -> {
-            fail("AI must not run after a cache read failure");
-            return null;
-        }).execute(new MonitoringInputData(SortingStrategy.BY_DUE_DATE,
+        interactor().execute(new MonitoringInputData(SortingStrategy.BY_DUE_DATE,
                 SortingStrategy.BY_DUE_DATE, MonitoringInputData.Intent.OPEN));
         assertEquals(StorageFailure.Operation.READ, output.storage.operation);
+        assertEquals(1, output.storageFailures);
         assertEquals(0, output.successes);
-        assertEquals(0, cache.writes);
+        assertEquals(0, output.failures);
+        assertEquals(0, holidays.calls);
+        assertEquals(0, ai.calls);
+        assertEquals(0, users.writes);
     }
-
+    @Test void holidayWriteFailureAbortsPublicationAndAi() {
+        task(owner, today, "Task", 1, 1, 0, DifficultyLevel.EASY);
+        holidays.failure = StorageFailure.Operation.WRITE;
+        interactor().execute(new MonitoringInputData(SortingStrategy.BY_DUE_DATE,
+                SortingStrategy.BY_DUE_DATE, MonitoringInputData.Intent.OPEN));
+        assertEquals(StorageFailure.Operation.WRITE, output.storage.operation);
+        assertEquals(1, output.storageFailures);
+        assertEquals(0, output.successes);
+        assertEquals(0, output.failures);
+        assertEquals(1, holidays.calls);
+        assertEquals(0, ai.calls);
+        assertEquals(0, users.writes);
+    }
+    @Test void holidayReadFailureAbortsPublicationAndAi() {
+        task(owner, today, "Task", 1, 1, 0, DifficultyLevel.EASY);
+        holidays.failure = StorageFailure.Operation.READ;
+        interactor().execute(new MonitoringInputData(SortingStrategy.BY_DUE_DATE,
+                SortingStrategy.BY_DUE_DATE, MonitoringInputData.Intent.OPEN));
+        assertEquals(StorageFailure.Operation.READ, output.storage.operation);
+        assertEquals(1, output.storageFailures);
+        assertEquals(0, output.successes);
+        assertEquals(0, output.failures);
+        assertEquals(1, holidays.calls);
+        assertEquals(0, ai.calls);
+        assertEquals(0, users.writes);
+    }
     @Test void monitoringReadsTheCurrentAccountThroughItsOwnPortOnEveryExecution() {
-        task("First account", 2, 1, 0, DifficultyLevel.EASY);
+        task(owner, today, "First account", 2, 1, 0, DifficultyLevel.EASY);
         StudentTaskUser second = new StudentUserFactory(2).createStudentUser("other", "", Country.US);
-        second.addTask(second.studentTaskFactory.createStudentTask("Second account", "", today.plusDays(2)));
+        task(second, today, "Second account", 2, 1, 0, DifficultyLevel.EASY);
         users.accounts.put(2, second);
-        List<Integer> requestedUsers = new ArrayList<>();
-        List<Country> requestedCountries = new ArrayList<>();
-        MonitoringDataAccessInterface data = userId -> {
-            requestedUsers.add(userId);
-            StudentTaskUser account = users.accounts.get(userId);
-            return new MonitoringData(account.getCountryCode(), account.getTasks());
-        };
-        MonitoringInteractor monitor = new MonitoringInteractor(data, session,
-                new StudentTaskSortingStrategyFactory(), (country, dates) -> {
-                    requestedCountries.add(country);
-                    return new HolidayLookupResult(Map.of(today.plusDays(2), HolidayStatus.NOT_HOLIDAY), false);
-                }, text -> "Comment", new MonitoringPromptBuilder("{{tasks}}"),
-                clock, output);
+        MonitoringInteractor monitor = interactor();
         execute(monitor, SortingStrategy.BY_DUE_DATE, SortingStrategy.BY_DUE_DATE);
         assertEquals("First account", output.monitoring.rows.get(0).task.title);
+        assertEquals(Country.CA, holidays.requestedCountry);
         session.setCurrentUserUniqueId(2);
         execute(monitor, SortingStrategy.BY_DUE_DATE, SortingStrategy.BY_DUE_DATE);
         assertEquals("Second account", output.monitoring.rows.get(0).task.title);
         assertEquals(2, output.monitoring.rows.get(0).task.userId);
-        assertEquals(List.of(1, 2), requestedUsers);
-        assertEquals(List.of(Country.CA, Country.US), requestedCountries);
-        session.clearUser();
-        // Reuse the same interactor: a logged-out execution must not read an old account.
-        monitor.execute(new MonitoringInputData(SortingStrategy.BY_DUE_DATE,
-                SortingStrategy.BY_DUE_DATE, MonitoringInputData.Intent.UPDATE));
-        assertEquals(List.of(1, 2), requestedUsers);
-        assertEquals(List.of(Country.CA, Country.US), requestedCountries);
+        assertEquals(Country.US, holidays.requestedCountry);
+        assertEquals(List.of(1, 2), users.loadedUserIds);
+        assertEquals(2, holidays.calls);
+        assertEquals(2, ai.calls);
         assertEquals(2, output.successes);
-        assertEquals("Please log in first.", output.error.message());
+        assertEquals(0, output.failures);
+        assertEquals(0, output.storageFailures);
     }
+    @Test void monitoringWithoutSessionDoesNotReadOrCallHolidayOrAi() {
+        session.clearUser();
 
+        interactor().execute(new MonitoringInputData(SortingStrategy.BY_DUE_DATE,
+                SortingStrategy.BY_DUE_DATE, MonitoringInputData.Intent.OPEN));
+
+        assertEquals("Please log in first.", output.error.message());
+        assertEquals(1, output.failures);
+        assertEquals(0, output.successes);
+        assertEquals(0, output.storageFailures);
+        assertNull(output.monitoring);
+        assertTrue(users.loadedUserIds.isEmpty());
+        assertEquals(0, users.reads);
+        assertEquals(0, users.writes);
+        assertEquals(0, holidays.calls);
+        assertEquals(0, ai.calls);
+    }
     @Test void everyOverdueTaskIsIncludedAndSortedIndependentlyOfUpcomingStrategies() {
-        task("zebra", 0, 1, 0, DifficultyLevel.DIFFICULT);
-        task("beta", -1, 1, 0, DifficultyLevel.EASY);
-        task("Alpha", -1, 1, 0, DifficultyLevel.DIFFICULT);
-        task("Oldest", -2, 1, 0, DifficultyLevel.AVERAGE);
-        task("First upcoming", 2, 1, 0, DifficultyLevel.EASY);
-        task("Second upcoming", 3, 2, 0, DifficultyLevel.AVERAGE);
+        task(owner, today, "zebra", 0, 1, 0, DifficultyLevel.DIFFICULT);
+        task(owner, today, "beta", -1, 1, 0, DifficultyLevel.EASY);
+        task(owner, today, "Alpha", -1, 1, 0, DifficultyLevel.DIFFICULT);
+        task(owner, today, "Oldest", -2, 1, 0, DifficultyLevel.AVERAGE);
+        task(owner, today, "First upcoming", 2, 1, 0, DifficultyLevel.EASY);
+        task(owner, today, "Second upcoming", 3, 2, 0, DifficultyLevel.AVERAGE);
 
         execute(interactor(), SortingStrategy.BY_DIFFICULTY_LEVEL,
                 SortingStrategy.BY_SUGGESTED_HOURS_TO_WORK_PER_DAY);
 
         assertEquals(List.of("Oldest", "Alpha", "beta", "zebra", "First upcoming", "Second upcoming"),
                 output.monitoring.rows.stream().map(row -> row.task.title).collect(Collectors.toList()));
-        assertEquals(6, requestedDates.size());
+        assertEquals(6, holidays.requestedDates.size());
         assertEquals(6, owner.getTasks().size());
         assertEquals(0, users.writes);
     }
 
     @Test void equalWorkloadsUseDeadlineBeforeTitleAndTomorrowTiesUseTitle() {
-        task("z tomorrow", 1, 1, 99, DifficultyLevel.EASY);
-        task("Alpha tomorrow", 1, 1, 0, DifficultyLevel.EASY);
-        task("z earlier", 2, 4, 50, DifficultyLevel.EASY);
-        task("Alpha later", 3, 4, 0, DifficultyLevel.EASY);
+        task(owner, today, "z tomorrow", 1, 1, 99, DifficultyLevel.EASY);
+        task(owner, today, "Alpha tomorrow", 1, 1, 0, DifficultyLevel.EASY);
+        task(owner, today, "z earlier", 2, 4, 50, DifficultyLevel.EASY);
+        task(owner, today, "Alpha later", 3, 4, 0, DifficultyLevel.EASY);
 
         execute(interactor(), SortingStrategy.BY_SUGGESTED_HOURS_TO_WORK_PER_DAY,
                 SortingStrategy.BY_SUGGESTED_HOURS_TO_WORK_PER_DAY);
@@ -253,25 +254,23 @@ class MonitoringInteractorTest {
     }
 
     @Test void holidayStatusesAndTaskFieldsAreIncludedInAiPromptAndOutputSnapshots() {
-        StudentTask overdue = task("Overdue", 0, 10, 25, DifficultyLevel.DIFFICULT);
-        StudentTask upcoming = task("Upcoming", 3, 2.5, 0, DifficultyLevel.EASY);
-        execute(interactor((country, dates) -> new HolidayLookupResult(Map.of(
-                overdue.getDeadline(), HolidayStatus.HOLIDAY,
-                upcoming.getDeadline(), HolidayStatus.NOT_HOLIDAY), false), text -> {
-                    prompt = text;
-                    return "Advice";
-                }), SortingStrategy.BY_DUE_DATE, SortingStrategy.BY_DUE_DATE);
+        StudentTask overdue = task(owner, today, "Overdue", 0, 10, 25, DifficultyLevel.DIFFICULT);
+        StudentTask upcoming = task(owner, today, "Upcoming", 3, 2.5, 0, DifficultyLevel.EASY);
+        holidays.statuses.put(overdue.getDeadline(), HolidayStatus.HOLIDAY);
+        holidays.statuses.put(upcoming.getDeadline(), HolidayStatus.NOT_HOLIDAY);
+        ai.response = "Advice";
+        execute(interactor(), SortingStrategy.BY_DUE_DATE, SortingStrategy.BY_DUE_DATE);
         MonitoringOutputData snapshot = output.monitoring;
         assertEquals(HolidayStatus.HOLIDAY, snapshot.rows.get(0).holidayStatus);
         assertEquals(HolidayStatus.NOT_HOLIDAY, snapshot.rows.get(1).holidayStatus);
         assertFalse(snapshot.holidayDataUnavailable);
         assertEquals(1, snapshot.rows.get(0).task.userId);
         assertEquals(overdue.getUniqueTaskId(), snapshot.rows.get(0).task.taskId);
-        assertTrue(prompt.contains("description: Overdue description"));
-        assertTrue(prompt.contains("completion: 25%"));
-        assertTrue(prompt.contains("difficulty: Difficult"));
-        assertTrue(prompt.contains("workload: OVERDUE; holiday: HOLIDAY"));
-        assertTrue(prompt.contains("workload: 1.3 hours/day; holiday: NOT_HOLIDAY"));
+        assertTrue(ai.prompt.contains("description: Overdue description"));
+        assertTrue(ai.prompt.contains("completion: 25%"));
+        assertTrue(ai.prompt.contains("difficulty: Difficult"));
+        assertTrue(ai.prompt.contains("workload: OVERDUE; holiday: HOLIDAY"));
+        assertTrue(ai.prompt.contains("workload: 1.3 hours/day; holiday: NOT_HOLIDAY"));
 
         overdue.setTitle("Changed");
         overdue.setCompletionProgress((byte) 100);
@@ -282,18 +281,13 @@ class MonitoringInteractorTest {
         assertEquals(2, snapshot.rows.size());
         assertEquals("Advice", snapshot.comment);
     }
-
     @ParameterizedTest @EnumSource(StorageFailure.Operation.class)
-    void cacheFailurePreservesPreviousOutputAndAbortsBeforeAi(StorageFailure.Operation operation) {
-        task("Task", 2, 1, 0, DifficultyLevel.EASY);
-        FakeHolidayCache cache = new FakeHolidayCache();
-        MonitoringInteractor monitor = interactor(new HolidayLookupService(cache, (country, year) -> Set.of()),
-                text -> { aiCalls.incrementAndGet(); return "Previous comment"; });
+    void holidayStorageFailurePreservesPreviousOutputAndAbortsBeforeAi(StorageFailure.Operation operation) {
+        StudentTask original = task(owner, today, "Task", 2, 1, 0, DifficultyLevel.EASY);
+        MonitoringInteractor monitor = interactor();
         execute(monitor, SortingStrategy.BY_DUE_DATE, SortingStrategy.BY_DUE_DATE);
         MonitoringOutputData previous = output.monitoring;
-        cache.entries.clear();
-        cache.failRead = operation == StorageFailure.Operation.READ;
-        cache.failWrite = operation == StorageFailure.Operation.WRITE;
+        holidays.failure = operation;
 
         monitor.execute(new MonitoringInputData(SortingStrategy.BY_DIFFICULTY_LEVEL,
                 SortingStrategy.BY_DUE_DATE, MonitoringInputData.Intent.UPDATE));
@@ -303,13 +297,14 @@ class MonitoringInteractorTest {
         assertEquals(1, output.storageFailures);
         assertEquals(0, output.failures);
         assertEquals(1, output.successes);
-        assertEquals(1, aiCalls.get());
-        assertTrue(cache.entries.isEmpty());
+        assertEquals(1, ai.calls);
+        assertEquals(2, holidays.calls);
+        assertSame(original, owner.getTask(original.getUniqueTaskId()));
+        assertEquals(0, users.writes);
     }
-
     @Test void reopeningReflectsDeletionsNewTasksAndReopenedCompletedTasks() {
-        StudentTask removed = task("Removed", 2, 1, 0, DifficultyLevel.EASY);
-        StudentTask reopened = task("Reopened", 3, 1, 100, DifficultyLevel.EASY);
+        StudentTask removed = task(owner, today, "Removed", 2, 1, 0, DifficultyLevel.EASY);
+        StudentTask reopened = task(owner, today, "Reopened", 3, 1, 100, DifficultyLevel.EASY);
         MonitoringInteractor monitor = interactor();
         execute(monitor, SortingStrategy.BY_DUE_DATE, SortingStrategy.BY_DUE_DATE);
         assertEquals(List.of("Removed"), output.monitoring.rows.stream()
@@ -317,28 +312,28 @@ class MonitoringInteractorTest {
 
         owner.removeTask(removed);
         reopened.setCompletionProgress((byte) 50);
-        task("New", 4, 1, 0, DifficultyLevel.EASY);
+        task(owner, today, "New", 4, 1, 0, DifficultyLevel.EASY);
         execute(monitor, SortingStrategy.BY_DUE_DATE, SortingStrategy.BY_DUE_DATE);
 
         assertEquals(List.of("Reopened", "New"), output.monitoring.rows.stream()
                 .map(row -> row.task.title).collect(Collectors.toList()));
         assertEquals(2, users.reads);
-        assertEquals(2, aiCalls.get());
+        assertEquals(2, ai.calls);
     }
 
     @Test void classificationAndDisplayCalculationsUseTheInjectedClock() {
         // Due-date mode avoids the workload comparator's explicitly deferred independent date.
         today = LocalDate.of(2000, 1, 1);
         clock = Clock.fixed(today.atStartOfDay(ZoneOffset.UTC).toInstant(), ZoneOffset.UTC);
-        task("Today", 0, 1, 0, DifficultyLevel.EASY);
-        task("Tomorrow", 1, 1, 0, DifficultyLevel.EASY);
-        task("Later", 3, 5, 0, DifficultyLevel.EASY);
+        task(owner, today, "Today", 0, 1, 0, DifficultyLevel.EASY);
+        task(owner, today, "Tomorrow", 1, 1, 0, DifficultyLevel.EASY);
+        task(owner, today, "Later", 3, 5, 0, DifficultyLevel.EASY);
 
         execute(interactor(), SortingStrategy.BY_DUE_DATE, SortingStrategy.BY_DUE_DATE);
 
         assertEquals(MonitoringTaskData.WorkloadKind.OVERDUE, output.monitoring.rows.get(0).workloadKind);
         assertEquals(MonitoringTaskData.WorkloadKind.URGENT, output.monitoring.rows.get(1).workloadKind);
         assertEquals("2.5", output.monitoring.rows.get(2).suggestedHours.toPlainString());
-        assertTrue(prompt.contains("2000-01-01"));
+        assertTrue(ai.prompt.contains("2000-01-01"));
     }
 }

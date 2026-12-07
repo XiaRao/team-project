@@ -1,4 +1,4 @@
-package support;
+package usecase.support;
 
 import usecase.session.NotAuthenticated;
 import usecase.session.SessionManagerBoundary;

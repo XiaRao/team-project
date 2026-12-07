@@ -4,7 +4,7 @@ import entity.*;
 import frameworksdrivers.persistence.*;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.io.TempDir;
-import support.OutputRecorder;
+import usecase.support.OutputRecorder;
 import usecase.common.StorageFailure;
 import usecase.signup.*;
 import java.lang.reflect.*;

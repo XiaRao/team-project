@@ -3,7 +3,8 @@ import entity.*;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.*;
-import support.*;
+import usecase.support.*;
+import static usecase.support.InteractorTestData.*;
 import usecase.common.*;
 import usecase.login.*;
 import usecase.signup.*;
@@ -14,7 +15,6 @@ import usecase.logoff.*;
 import usecase.session.NotAuthenticated;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.stream.Stream;
 import static org.junit.jupiter.api.Assertions.*;
 class MutationInteractorsTest {
     FakeUsers users; FakeSession session; OutputRecorder output; StudentTaskUser owner;
@@ -22,11 +22,6 @@ class MutationInteractorsTest {
         users = new FakeUsers(); session = new FakeSession(); output = new OutputRecorder();
         owner = new StudentUserFactory().createStudentUser("student", "password", Country.CA);
         users.accounts.put(owner.getUniqueUserId(), owner); session.setCurrentUserUniqueId(owner.getUniqueUserId());
-    }
-    TaskFields fields(String title, String hours, String progress) { return new TaskFields(title, "", LocalDate.now().plusDays(4).toString(), hours, progress, DifficultyLevel.AVERAGE); }
-    StudentTask task(int progress) {
-        StudentTask task = owner.studentTaskFactory.createStudentTask("Original", "description", LocalDate.now(), 10, (byte) progress, DifficultyLevel.DIFFICULT);
-        owner.addTask(task); return task;
     }
     void assertBusinessFailure() {
         assertEquals(1, output.failures);
@@ -102,7 +97,7 @@ class MutationInteractorsTest {
         assertEquals(0, users.writes);
         assertBusinessFailure();
     }
-    @Test void signupWriteFailureClosesMementoBeforeWarningAndAllowsRetry() {
+    @Test void signupWriteFailureClosesMementoBeforeWarning() {
         StudentUserFactory factory = new StudentUserFactory(2); users.failWrite = true;
         output.onFailure = () -> { assertEquals(2, factory.getNextUniqueId()); try (UserFactory.CounterMemento ignored = factory.beginCounterChange()) { } };
         SignUpInteractor interactor = new SignUpInteractor(users, factory, output);
@@ -111,11 +106,6 @@ class MutationInteractorsTest {
         assertStorageFailure(StorageFailure.Operation.WRITE);
         assertNull(users.writtenUser);
         assertEquals(0, users.savedCounter);
-        users.failWrite = false; interactor.execute(new SignUpInputData("new", "", Country.CA));
-        assertEquals(2, output.signup.userId);
-        assertEquals(3, factory.getNextUniqueId());
-        assertEquals(1, output.successes);
-        assertEquals(1, output.storageFailures);
     }
     @Test void signupReadFailureDoesNotWriteOrAllocate() {
         users.failRead = true; StudentUserFactory factory = new StudentUserFactory(2);
@@ -155,29 +145,7 @@ class MutationInteractorsTest {
         new CreateTaskInteractor(users, session, output).execute(new CreateTaskInputData(new TaskFields(" ", "", LocalDate.now().minusDays(1).toString(), "1", "100", DifficultyLevel.EASY)));
         assertEquals(100, output.create.task.progress); assertEquals(" ", output.create.task.title);
     }
-    static Stream<Arguments> invalidFields() {
-        String date = LocalDate.now().toString();
-        return Stream.of(
-            Arguments.of(new TaskFields("", "", date, "1", "0", DifficultyLevel.EASY), "title"),
-            Arguments.of(new TaskFields(null, "", date, "1", "0", DifficultyLevel.EASY), "title"),
-            Arguments.of(new TaskFields("Task", null, date, "1", "0", DifficultyLevel.EASY), "description"),
-            Arguments.of(new TaskFields("Task", "", "2026-02-30", "1", "0", DifficultyLevel.EASY), "deadline"),
-            Arguments.of(new TaskFields("Task", "", null, "1", "0", DifficultyLevel.EASY), "deadline"),
-            Arguments.of(new TaskFields("Task", "", "", "1", "0", DifficultyLevel.EASY), "deadline"),
-            Arguments.of(new TaskFields("Task", "", date, "0", "0", DifficultyLevel.EASY), "hours"),
-            Arguments.of(new TaskFields("Task", "", date, "NaN", "0", DifficultyLevel.EASY), "hours"),
-            Arguments.of(new TaskFields("Task", "", date, "Infinity", "0", DifficultyLevel.EASY), "hours"),
-            Arguments.of(new TaskFields("Task", "", date, "-1", "0", DifficultyLevel.EASY), "hours"),
-            Arguments.of(new TaskFields("Task", "", date, "abc", "0", DifficultyLevel.EASY), "hours"),
-            Arguments.of(new TaskFields("Task", "", date, "1", "0.5", DifficultyLevel.EASY), "progress"),
-            Arguments.of(new TaskFields("Task", "", date, "1", "-1", DifficultyLevel.EASY), "progress"),
-            Arguments.of(new TaskFields("Task", "", date, "1", "101", DifficultyLevel.EASY), "progress"),
-            Arguments.of(new TaskFields("Task", "", date, "1", "256", DifficultyLevel.EASY), "progress"),
-            Arguments.of(new TaskFields("Task", "", date, "1", "9999999999999999999", DifficultyLevel.EASY), "progress"),
-            Arguments.of(new TaskFields("Task", "", date, "1", "abc", DifficultyLevel.EASY), "progress"),
-            Arguments.of(null, "general"));
-    }
-    @ParameterizedTest @MethodSource("invalidFields") void invalidCreationDoesNotAllocateOrAccessStorage(TaskFields fields, String error) {
+    @ParameterizedTest @MethodSource("usecase.support.InteractorTestData#invalidFields") void invalidCreationDoesNotAllocateOrAccessStorage(TaskFields fields, String error) {
         new CreateTaskInteractor(users, session, output).execute(new CreateTaskInputData(fields));
         assertTrue(output.error.fieldErrors.containsKey(error)); assertEquals(1, owner.studentTaskFactory.getNextTaskUniqueId());
         assertEquals(0, users.reads); assertEquals(0, users.writes);
@@ -211,7 +179,7 @@ class MutationInteractorsTest {
         assertBusinessFailure();
     }
     @Test void editingUsesPrivateReplacementAndNeverAllocates() {
-        StudentTask original = task(0);
+        StudentTask original = task(owner, 0);
         users.beforeWrite = () -> { assertSame(original, owner.getTask(1)); assertEquals("Original", original.getTitle()); };
         new EditTaskInteractor(users, session, output).execute(new EditTaskInputData(EditTaskInputData.Intent.SAVE, 1, fields("Edited", "2", "100")));
         assertNotSame(original, owner.getTask(1)); assertEquals("Original", original.getTitle()); assertEquals(100, output.edit.task.progress);
@@ -219,7 +187,7 @@ class MutationInteractorsTest {
         owner.getTask(1).setTitle("Later"); assertEquals("Edited", output.edit.task.title);
     }
     @Test void failedEditLeavesOriginalMembershipAndCounterUntouched() {
-        StudentTask original = task(30); users.failWrite = true;
+        StudentTask original = task(owner, 30); users.failWrite = true;
         new EditTaskInteractor(users, session, output).execute(new EditTaskInputData(EditTaskInputData.Intent.SAVE, 1, fields("Edited", "2", "100")));
         assertSame(original, owner.getTask(1)); assertEquals(30, original.getCompletionProgress()); assertEquals(2, owner.studentTaskFactory.getNextTaskUniqueId());
         assertEquals(StorageFailure.Operation.WRITE, output.storage.operation); assertEquals(0, output.successes);
@@ -232,7 +200,7 @@ class MutationInteractorsTest {
         assertStorageFailure(StorageFailure.Operation.WRITE);
     }
     @Test void editingDoesNotApplyCreationDefaults() {
-        StudentTask original = task(0);
+        StudentTask original = task(owner, 0);
         new EditTaskInteractor(users, session, output).execute(new EditTaskInputData(EditTaskInputData.Intent.SAVE, 1, fields("Edited", "", "")));
         assertTrue(output.error.fieldErrors.containsKey("hours")); assertTrue(output.error.fieldErrors.containsKey("progress")); assertSame(original, owner.getTask(1));
         assertEquals(0, users.reads);
@@ -240,7 +208,7 @@ class MutationInteractorsTest {
         assertBusinessFailure();
     }
     @Test void editingRequiresAnExplicitDifficulty() {
-        StudentTask original = task(0);
+        StudentTask original = task(owner, 0);
         new EditTaskInteractor(users, session, output).execute(new EditTaskInputData(EditTaskInputData.Intent.SAVE, 1,
                 new TaskFields("Edited", "", LocalDate.now().toString(), "1", "0", null)));
         assertTrue(output.error.fieldErrors.containsKey("difficulty")); assertEquals(0, users.writes);
@@ -248,11 +216,13 @@ class MutationInteractorsTest {
         assertEquals(0, users.reads);
         assertBusinessFailure();
     }
-    @Test void managementIncludesCompletedTasksAndSupportsReopeningThem() {
-        task(100); EditTaskInteractor interactor = new EditTaskInteractor(users, session, output);
-        interactor.execute(new EditTaskInputData(EditTaskInputData.Intent.LOAD, 0, null)); assertEquals(100, output.list.tasks.get(0).progress);
-        interactor.execute(new EditTaskInputData(EditTaskInputData.Intent.SAVE, 1, fields("Reopened", "1", "50")));
-        assertEquals(50, owner.getTask(1).getCompletionProgress());
+    @Test void managementIncludesCompletedTasks() {
+        task(owner, 100);
+        new EditTaskInteractor(users, session, output)
+                .execute(new EditTaskInputData(EditTaskInputData.Intent.LOAD, 0, null));
+        assertEquals(100, output.list.tasks.get(0).progress);
+        assertEquals(0, users.writes);
+        assertSuccess();
     }
     @Test void missingEditDoesNotWrite() {
         new EditTaskInteractor(users, session, output).execute(new EditTaskInputData(EditTaskInputData.Intent.SAVE, 5, fields("Task", "1", "0")));
@@ -266,21 +236,19 @@ class MutationInteractorsTest {
         assertEquals(0, users.writes);
         assertBusinessFailure();
     }
-    @Test void failedDeletionPreservesOriginalAndSuccessfulDeletionDoesNotReuseIds() {
-        StudentTask original = task(0); users.failWrite = true;
+    @Test void failedDeletionPreservesOriginalAndCounter() {
+        StudentTask original = task(owner, 0); users.failWrite = true;
         DeleteTaskInteractor interactor = new DeleteTaskInteractor(users, session, output);
         interactor.execute(new DeleteTaskInputData(1)); assertSame(original, owner.getTask(1)); assertNotNull(output.storage);
         assertEquals(0, users.deletedId);
         assertStorageFailure(StorageFailure.Operation.WRITE);
-        users.failWrite = false; interactor.execute(new DeleteTaskInputData(1));
-        assertTrue(owner.getTasks().isEmpty()); assertEquals(2, owner.studentTaskFactory.getNextTaskUniqueId()); assertEquals(1, users.deletedOwner);
-        assertEquals(1, output.deletion.userId);
-        assertEquals(1, output.deletion.taskId);
-        assertEquals("Task deleted successfully.", output.deletion.confirmation);
-        assertEquals(1, output.successes);
+        assertEquals(2, owner.studentTaskFactory.getNextTaskUniqueId());
+        assertEquals(1, owner.getTasks().size());
+        assertEquals(0, users.deletedOwner);
+        assertNull(output.deletion);
     }
     @Test void persistentComponentsReadCurrentSessionForEveryExecution() {
-        StudentTask first = task(0);
+        StudentTask first = task(owner, 0);
         StudentTaskUser second = new StudentUserFactory(2).createStudentUser("other", "", Country.US);
         StudentTask secondTask = second.studentTaskFactory.createStudentTask("Other task", "", LocalDate.now()); second.addTask(secondTask);
         users.accounts.put(2, second); DeleteTaskInteractor interactor = new DeleteTaskInteractor(users, session, output);
@@ -294,7 +262,7 @@ class MutationInteractorsTest {
         assertEquals(2, output.successes);
     }
     @Test void logoutClearsSharedSessionWithoutStorageWrites() {
-        StudentTask original = task(0);
+        StudentTask original = task(owner, 0);
         output.onSuccess = () -> assertThrows(NotAuthenticated.class, session::getCurrentUserUniqueId);
         new LogOffInteractor(session, output).execute(new LogOffInputData());
         assertThrows(NotAuthenticated.class, session::getCurrentUserUniqueId); assertNotNull(output.logout); assertEquals(0, users.writes);
@@ -430,9 +398,9 @@ class MutationInteractorsTest {
         assertEquals(2, output.successes);
     }
 
-    @ParameterizedTest @MethodSource("invalidFields")
+    @ParameterizedTest @MethodSource("usecase.support.InteractorTestData#invalidFields")
     void invalidEditPreservesOriginalAndDoesNotAccessStorage(TaskFields input, String field) {
-        StudentTask original = task(30);
+        StudentTask original = task(owner, 30);
         new EditTaskInteractor(users, session, output)
                 .execute(new EditTaskInputData(EditTaskInputData.Intent.SAVE, 1, input));
 
@@ -448,7 +416,7 @@ class MutationInteractorsTest {
 
     @ParameterizedTest @EnumSource(EditTaskInputData.Intent.class)
     void editReadFailureDoesNotPublishAListOrMutateTasks(EditTaskInputData.Intent intent) {
-        StudentTask original = task(30);
+        StudentTask original = task(owner, 30);
         users.failRead = true;
         new EditTaskInteractor(users, session, output)
                 .execute(new EditTaskInputData(intent, 1, fields("Changed", "2", "60")));
@@ -462,7 +430,7 @@ class MutationInteractorsTest {
 
     @ParameterizedTest @EnumSource(EditTaskInputData.Intent.class)
     void editWithoutSessionDoesNotAccessStorage(EditTaskInputData.Intent intent) {
-        StudentTask original = task(30);
+        StudentTask original = task(owner, 30);
         session.clearUser();
         new EditTaskInteractor(users, session, output)
                 .execute(new EditTaskInputData(intent, 1, fields("Changed", "2", "60")));
@@ -485,7 +453,7 @@ class MutationInteractorsTest {
     }
 
     @Test void managementReturnsFieldSnapshotsAndRetrievesLatestDataOnReopening() {
-        StudentTask original = task(100);
+        StudentTask original = task(owner, 100);
         EditTaskInteractor edit = new EditTaskInteractor(users, session, output);
         edit.execute(new EditTaskInputData(EditTaskInputData.Intent.LOAD, 0, null));
         TaskData snapshot = output.list.tasks.get(0);
@@ -499,7 +467,7 @@ class MutationInteractorsTest {
         assertEquals(DifficultyLevel.DIFFICULT, snapshot.difficulty);
 
         original.setTitle("Updated");
-        task(50);
+        task(owner, 50);
         edit.execute(new EditTaskInputData(EditTaskInputData.Intent.LOAD, 0, null));
 
         assertEquals("Original", snapshot.title);
@@ -510,7 +478,7 @@ class MutationInteractorsTest {
     }
 
     @Test void editingPublishesAllUpdatedFieldsOnlyAfterPersistence() {
-        StudentTask original = task(30);
+        StudentTask original = task(owner, 30);
         LocalDate deadline = LocalDate.of(2026, 1, 2);
         users.beforeWrite = () -> {
             assertSame(original, owner.getTask(1));
@@ -538,7 +506,7 @@ class MutationInteractorsTest {
     }
 
     @Test void editingAndLoadingUseCurrentAccountEvenWhenTaskIdsOverlap() {
-        StudentTask original = task(0);
+        StudentTask original = task(owner, 0);
         StudentTaskUser second = new StudentUserFactory(2).createStudentUser("other", "", Country.US);
         StudentTask secondTask = second.studentTaskFactory.createStudentTask("Other", "", LocalDate.now());
         second.addTask(secondTask);
@@ -563,7 +531,7 @@ class MutationInteractorsTest {
     }
 
     @Test void deletionReadFailurePreservesTaskAndCounter() {
-        StudentTask original = task(100);
+        StudentTask original = task(owner, 100);
         users.failRead = true;
         new DeleteTaskInteractor(users, session, output).execute(new DeleteTaskInputData(1));
 
@@ -574,7 +542,7 @@ class MutationInteractorsTest {
     }
 
     @Test void deletionWithoutSessionDoesNotAccessStorage() {
-        StudentTask original = task(0);
+        StudentTask original = task(owner, 0);
         session.clearUser();
         new DeleteTaskInteractor(users, session, output).execute(new DeleteTaskInputData(1));
 
@@ -587,7 +555,7 @@ class MutationInteractorsTest {
 
     @ParameterizedTest @ValueSource(ints = {0, 100})
     void deletionPublishesOnlyAfterPersistenceAndDoesNotReload(int progress) {
-        StudentTask original = task(progress);
+        StudentTask original = task(owner, progress);
         users.beforeWrite = () -> assertSame(original, owner.getTask(1));
         output.onSuccess = () -> assertNull(owner.getTask(1));
 
@@ -600,6 +568,184 @@ class MutationInteractorsTest {
         assertEquals(2, owner.studentTaskFactory.getNextTaskUniqueId());
         assertEquals(1, users.reads, "Success must not perform a fallible follow-up read");
         assertEquals(1, users.writes);
+        assertSuccess();
+    }
+
+    @Test void loginAcceptsBlankCredentials() {
+        StudentTaskUser blank = new StudentUserFactory(2).createStudentUser("", "", Country.US);
+        users.accounts.put(2, blank);
+        session.clearUser();
+
+        new LoginInteractor(users, session, output).execute(new LoginInputData("", ""));
+
+        assertEquals(2, session.getCurrentUserUniqueId());
+        assertEquals(2, output.login.userId);
+        assertEquals("", output.login.username);
+        assertEquals(List.of(2), users.loadedUserIds);
+        assertEquals(0, users.writes);
+        assertSuccess();
+    }
+
+    @Test void signupAllocatesDistinctIdsForConsecutiveRegistrations() {
+        StudentUserFactory factory = new StudentUserFactory(2);
+        SignUpInteractor interactor = new SignUpInteractor(users, factory, output);
+        interactor.execute(new SignUpInputData("first", "password", Country.CA));
+        interactor.execute(new SignUpInputData("second", "password", Country.US));
+
+        StudentTaskUser first = users.accounts.get(2);
+        StudentTaskUser second = users.accounts.get(3);
+        assertEquals("first", first.getUsername());
+        assertEquals("second", second.getUsername());
+        assertEquals(Country.CA, first.getCountryCode());
+        assertEquals(Country.US, second.getCountryCode());
+        assertEquals(1, first.studentTaskFactory.getNextTaskUniqueId());
+        assertEquals(1, second.studentTaskFactory.getNextTaskUniqueId());
+        assertTrue(first.getTasks().isEmpty());
+        assertTrue(second.getTasks().isEmpty());
+        assertEquals(4, factory.getNextUniqueId());
+        assertEquals(4, users.savedCounter);
+        assertSame(second, users.writtenUser);
+        assertEquals(3, output.signup.userId);
+        assertEquals("second", output.signup.username);
+        assertEquals(2, users.writes);
+        assertEquals(2, output.successes);
+        assertEquals(0, output.failures + output.storageFailures);
+    }
+
+    @Test void signupCanRetryWithTheSameUnconsumedId() {
+        StudentUserFactory factory = new StudentUserFactory(2);
+        SignUpInteractor interactor = new SignUpInteractor(users, factory, output);
+        users.failWrite = true;
+        interactor.execute(new SignUpInputData("new", "", Country.CA));
+        assertStorageFailure(StorageFailure.Operation.WRITE);
+        assertEquals(2, factory.getNextUniqueId());
+        assertFalse(users.accounts.containsKey(2));
+
+        users.failWrite = false;
+        interactor.execute(new SignUpInputData("new", "", Country.CA));
+
+        assertEquals(2, output.signup.userId);
+        assertSame(users.writtenUser, users.accounts.get(2));
+        assertEquals(3, factory.getNextUniqueId());
+        assertEquals(3, users.savedCounter);
+        assertEquals(1, output.successes);
+        assertEquals(1, output.storageFailures);
+        assertEquals(0, output.failures);
+    }
+
+    @ParameterizedTest @ValueSource(ints = {0, 50, 100})
+    void savesEditedProgressAndPresentsSavedFields(int progress) {
+        StudentTask original = task(owner, 100);
+        TaskFields input = new TaskFields(original.getTitle(), original.getDescription(),
+                original.getDeadline().toString(), "10", Integer.toString(progress), original.getDifficultyLevel());
+
+        new EditTaskInteractor(users, session, output)
+                .execute(new EditTaskInputData(EditTaskInputData.Intent.SAVE, original.getUniqueTaskId(), input));
+
+        StudentTask saved = owner.getTask(original.getUniqueTaskId());
+        assertNotSame(original, saved);
+        assertSame(saved, users.writtenTask);
+        assertEquals(100, original.getCompletionProgress());
+        assertEquals(progress, saved.getCompletionProgress());
+        TaskData result = output.edit.task;
+        assertEquals(saved.getUniqueTaskId(), result.taskId);
+        assertEquals(saved.getUniqueUserId(), result.userId);
+        assertEquals(saved.getTitle(), result.title);
+        assertEquals(saved.getDescription(), result.description);
+        assertEquals(saved.getDeadline(), result.deadline);
+        assertEquals(saved.getEstimatedHoursToCompleteTask(), result.estimatedHours);
+        assertEquals(saved.getCompletionProgress(), result.progress);
+        assertEquals(saved.getDifficultyLevel(), result.difficulty);
+        assertEquals(2, owner.studentTaskFactory.getNextTaskUniqueId());
+        assertEquals(1, users.writes);
+        assertSuccess();
+    }
+
+    @Test void cannotEditAnotherUsersTask() {
+        StudentTask original = task(owner, 20);
+        StudentTaskUser other = new StudentUserFactory(3)
+                .restoreStudentUser(2, "other", "", Country.US, List.of(), 7);
+        StudentTask otherTask = task(other, 30);
+        users.accounts.put(2, other);
+
+        new EditTaskInteractor(users, session, output).execute(new EditTaskInputData(
+                EditTaskInputData.Intent.SAVE, otherTask.getUniqueTaskId(), fields("Changed", "2", "50")));
+
+        assertEquals("Task not found.", output.error.message());
+        assertSame(original, owner.getTask(1));
+        assertSame(otherTask, other.getTask(7));
+        assertEquals(30, otherTask.getCompletionProgress());
+        assertEquals(0, users.writes);
+        assertNull(users.writtenTask);
+        assertBusinessFailure();
+    }
+
+    @Test void deletesOnlyTheSelectedTaskAndPresentsItsIds() {
+        StudentTask selected = task(owner, 0);
+        StudentTask remaining = task(owner, 0);
+        StudentTaskUser other = new StudentUserFactory(2).createStudentUser("other", "", Country.US);
+        StudentTask otherTask = task(other, 0);
+        users.accounts.put(2, other);
+
+        new DeleteTaskInteractor(users, session, output)
+                .execute(new DeleteTaskInputData(selected.getUniqueTaskId()));
+
+        assertNull(owner.getTask(selected.getUniqueTaskId()));
+        assertSame(remaining, owner.getTask(remaining.getUniqueTaskId()));
+        assertSame(otherTask, other.getTask(selected.getUniqueTaskId()));
+        assertEquals(1, users.deletedOwner);
+        assertEquals(selected.getUniqueTaskId(), users.deletedId);
+        assertEquals(1, output.deletion.userId);
+        assertEquals(selected.getUniqueTaskId(), output.deletion.taskId);
+        assertEquals(3, owner.studentTaskFactory.getNextTaskUniqueId());
+        assertEquals(1, users.writes);
+        assertSuccess();
+    }
+
+    @Test void cannotDeleteAnotherUsersTask() {
+        StudentTask original = task(owner, 0);
+        StudentTaskUser other = new StudentUserFactory(3)
+                .restoreStudentUser(2, "other", "", Country.US, List.of(), 7);
+        StudentTask otherTask = task(other, 0);
+        users.accounts.put(2, other);
+
+        new DeleteTaskInteractor(users, session, output)
+                .execute(new DeleteTaskInputData(otherTask.getUniqueTaskId()));
+
+        assertEquals("Task not found.", output.error.message());
+        assertSame(original, owner.getTask(1));
+        assertSame(otherTask, other.getTask(7));
+        assertEquals(0, users.writes);
+        assertEquals(0, users.deletedId);
+        assertBusinessFailure();
+    }
+
+    @Test void reportsFailureForRepeatedDeletion() {
+        StudentTask selected = task(owner, 0);
+        StudentTask remaining = task(owner, 0);
+        DeleteTaskInteractor interactor = new DeleteTaskInteractor(users, session, output);
+        interactor.execute(new DeleteTaskInputData(selected.getUniqueTaskId()));
+        interactor.execute(new DeleteTaskInputData(selected.getUniqueTaskId()));
+
+        assertEquals("Task not found.", output.error.message());
+        assertNull(owner.getTask(selected.getUniqueTaskId()));
+        assertSame(remaining, owner.getTask(remaining.getUniqueTaskId()));
+        assertEquals(3, owner.studentTaskFactory.getNextTaskUniqueId());
+        assertEquals(1, users.writes);
+        assertEquals(1, output.successes);
+        assertEquals(1, output.failures);
+        assertEquals(0, output.storageFailures);
+    }
+
+    @Test void logoutWithoutActiveSessionStillReportsSuccess() {
+        session.clearUser();
+
+        new LogOffInteractor(session, output).execute(new LogOffInputData());
+
+        assertThrows(NotAuthenticated.class, session::getCurrentUserUniqueId);
+        assertEquals("You are now logged off.", output.logout.confirmation);
+        assertEquals(0, users.reads);
+        assertEquals(0, users.writes);
         assertSuccess();
     }
 }
